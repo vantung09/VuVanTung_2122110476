@@ -1,0 +1,33 @@
+FROM node:24-alpine AS frontend
+
+WORKDIR /app
+
+COPY package.json package-lock.json .npmrc ./
+RUN npm ci
+
+COPY . .
+RUN npm run build
+
+FROM dunglas/frankenphp:1-php8.4-alpine AS runtime
+
+WORKDIR /app
+
+RUN cp "$PHP_INI_DIR/php.ini-production" "$PHP_INI_DIR/php.ini" \
+    && install-php-extensions mbstring pdo_pgsql pdo_mysql
+
+COPY --from=composer:2 /usr/bin/composer /usr/bin/composer
+COPY . .
+COPY --from=frontend /app/public/build ./public/build
+
+RUN mkdir -p bootstrap/cache storage/framework/cache/data storage/framework/sessions storage/framework/views storage/logs \
+    && composer install --no-dev --no-interaction --no-progress --prefer-dist --optimize-autoloader \
+    && chmod -R a+rwX bootstrap/cache storage
+
+COPY Caddyfile /etc/caddy/Caddyfile
+
+ENV PORT=80 \
+    APP_ENV=production \
+    APP_DEBUG=false \
+    LOG_CHANNEL=stderr
+
+CMD ["frankenphp", "run", "--config", "/etc/caddy/Caddyfile"]

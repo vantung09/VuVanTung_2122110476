@@ -1,0 +1,132 @@
+<?php
+
+use App\Http\Controllers\Api\Admin\AdminAuthController;
+use App\Http\Controllers\Api\Admin\AdminCatalogController;
+use App\Http\Controllers\Api\Admin\AdminContentController;
+use App\Http\Controllers\Api\Admin\AdminOperationsController;
+use App\Http\Controllers\Api\CartController;
+use App\Http\Controllers\Api\CatalogController;
+use App\Http\Controllers\Api\MemberAuthController;
+use App\Http\Controllers\Api\OrderController;
+use App\Http\Controllers\Api\StorefrontController;
+use Illuminate\Support\Facades\Route;
+
+// ==================== STOREFRONT PUBLIC API ====================
+Route::get('/catalog', [CatalogController::class, 'index']);
+Route::get('/products', [StorefrontController::class, 'products']);
+Route::get('/products/{slug}', [StorefrontController::class, 'productDetail']);
+Route::get('/posts', [StorefrontController::class, 'posts']);
+Route::get('/posts/{slug}', [StorefrontController::class, 'postDetail']);
+Route::get('/pages', [StorefrontController::class, 'pages']);
+Route::get('/pages/{slug}', [StorefrontController::class, 'pageDetail']);
+Route::post('/contacts', [StorefrontController::class, 'submitContact']);
+
+// ==================== CART & CHECKOUT API ====================
+Route::get('/cart', [CartController::class, 'index']);
+Route::post('/cart/items', [CartController::class, 'add']);
+Route::patch('/cart/items/{key}', [CartController::class, 'update']);
+Route::delete('/cart/items/{key}', [CartController::class, 'remove']);
+Route::delete('/cart', [CartController::class, 'clear']);
+Route::post('/promotions/check', [CartController::class, 'checkPromotion']);
+
+Route::post('/checkout', [OrderController::class, 'checkout']);
+Route::post('/orders', [OrderController::class, 'store']);
+Route::get('/orders/{code}', [OrderController::class, 'show']);
+
+// ==================== MEMBER AUTH & PORTAL API ====================
+Route::get('/auth/me', [MemberAuthController::class, 'me']);
+Route::post('/auth/register', [MemberAuthController::class, 'register']);
+Route::post('/auth/login', [MemberAuthController::class, 'login']);
+Route::post('/auth/logout', [MemberAuthController::class, 'logout']);
+Route::post('/auth/forgot-password', [MemberAuthController::class, 'forgotPassword']);
+Route::post('/auth/reset-password', [MemberAuthController::class, 'resetPassword']);
+
+Route::middleware('member')->group(function () {
+    Route::put('/member/profile', [MemberAuthController::class, 'updateProfile']);
+    Route::get('/member/orders', [OrderController::class, 'myOrders']);
+    Route::get('/member/orders/{code}', [OrderController::class, 'myOrderDetail']);
+    Route::post('/member/orders/{code}/cancel', [OrderController::class, 'cancelMyOrder']);
+});
+
+// ==================== ADMIN BACK-OFFICE API ====================
+Route::post('/admin/login', [AdminAuthController::class, 'login']);
+
+Route::prefix('admin')->middleware('admin')->group(function () {
+    Route::post('/logout', [AdminAuthController::class, 'logout']);
+    Route::get('/me', [AdminAuthController::class, 'me']);
+    Route::get('/dashboard', [AdminAuthController::class, 'dashboard']);
+    Route::get('/settings', [AdminAuthController::class, 'getSettings']);
+    Route::put('/settings', [AdminAuthController::class, 'updateSettings']);
+    Route::post('/upload', [AdminAuthController::class, 'uploadImage']);
+
+    // Categories
+    Route::get('/categories', [AdminCatalogController::class, 'categories']);
+    Route::post('/categories', [AdminCatalogController::class, 'storeCategory']);
+    Route::put('/categories/{category}', [AdminCatalogController::class, 'updateCategory']);
+    Route::delete('/categories/{category}', [AdminCatalogController::class, 'destroyCategory']);
+
+    // Brands
+    Route::get('/brands', [AdminCatalogController::class, 'brands']);
+    Route::post('/brands', [AdminCatalogController::class, 'storeBrand']);
+    Route::put('/brands/{brand}', [AdminCatalogController::class, 'updateBrand']);
+    Route::delete('/brands/{brand}', [AdminCatalogController::class, 'destroyBrand']);
+
+    // Products
+    Route::get('/products', [AdminCatalogController::class, 'products']);
+    Route::post('/products', [AdminCatalogController::class, 'storeProduct']);
+    Route::put('/products/{product}', [AdminCatalogController::class, 'updateProduct']);
+    Route::delete('/products/{product}', [AdminCatalogController::class, 'destroyProduct']);
+
+    // Content: Post Categories, Posts, Pages, Menus, Banners
+    Route::get('/post-categories', [AdminContentController::class, 'postCategories']);
+    Route::post('/post-categories', [AdminContentController::class, 'storePostCategory']);
+    Route::put('/post-categories/{postCategory}', [AdminContentController::class, 'updatePostCategory']);
+    Route::delete('/post-categories/{postCategory}', [AdminContentController::class, 'destroyPostCategory']);
+
+    Route::get('/posts', [AdminContentController::class, 'posts']);
+    Route::post('/posts', [AdminContentController::class, 'storePost']);
+    Route::put('/posts/{post}', [AdminContentController::class, 'updatePost']);
+    Route::delete('/posts/{post}', [AdminContentController::class, 'destroyPost']);
+
+    Route::get('/pages', [AdminContentController::class, 'pages']);
+    Route::post('/pages', [AdminContentController::class, 'storePage']);
+    Route::put('/pages/{page}', [AdminContentController::class, 'updatePage']);
+    Route::delete('/pages/{page}', [AdminContentController::class, 'destroyPage']);
+
+    Route::get('/menus', [AdminContentController::class, 'menus']);
+    Route::post('/menus', [AdminContentController::class, 'storeMenu']);
+    Route::put('/menus/{menu}', [AdminContentController::class, 'updateMenu']);
+    Route::delete('/menus/{menu}', [AdminContentController::class, 'destroyMenu']);
+
+    Route::get('/banners', [AdminContentController::class, 'banners']);
+    Route::post('/banners', [AdminContentController::class, 'storeBanner']);
+    Route::put('/banners/{banner}', [AdminContentController::class, 'updateBanner']);
+    Route::delete('/banners/{banner}', [AdminContentController::class, 'destroyBanner']);
+
+    // Orders
+    Route::get('/orders', [AdminOperationsController::class, 'orders']);
+    Route::get('/orders/{order}', [AdminOperationsController::class, 'orderDetail']);
+    Route::patch('/orders/{order}/status', [AdminOperationsController::class, 'updateOrderStatus']);
+    Route::post('/orders/{order}/cancel', [AdminOperationsController::class, 'cancelOrder']);
+
+    // Members
+    Route::get('/members', [AdminOperationsController::class, 'members']);
+    Route::get('/members/{member}', [AdminOperationsController::class, 'memberDetail']);
+    Route::patch('/members/{member}/toggle-lock', [AdminOperationsController::class, 'toggleMemberLock']);
+    Route::delete('/members/{member}', [AdminOperationsController::class, 'destroyMember']);
+
+    // Promotions
+    Route::get('/promotions', [AdminOperationsController::class, 'promotions']);
+    Route::post('/promotions', [AdminOperationsController::class, 'storePromotion']);
+    Route::put('/promotions/{promotion}', [AdminOperationsController::class, 'updatePromotion']);
+    Route::delete('/promotions/{promotion}', [AdminOperationsController::class, 'destroyPromotion']);
+
+    // Contacts
+    Route::get('/contacts', [AdminOperationsController::class, 'contacts']);
+    Route::patch('/contacts/{contact}/reply', [AdminOperationsController::class, 'replyContact']);
+    Route::delete('/contacts/{contact}', [AdminOperationsController::class, 'destroyContact']);
+
+    // Stock Movements (Nhập / Xuất kho)
+    Route::get('/stock-movements', [AdminOperationsController::class, 'stockMovements']);
+    Route::post('/stock-movements', [AdminOperationsController::class, 'storeStockMovement']);
+});

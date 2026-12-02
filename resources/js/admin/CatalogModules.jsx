@@ -1,0 +1,1009 @@
+import React, { useCallback, useEffect, useState } from 'react';
+import { apiFetch } from '../utils/api';
+import { formatVND } from '../utils/format';
+
+export function AdminPagination({ meta, onPage }) {
+  if (!meta || meta.last_page <= 1) return null;
+  return (
+    <div className="adm-pagination">
+      <button
+        type="button"
+        className="adm-btn adm-btn--outline adm-btn--sm"
+        disabled={meta.current_page <= 1}
+        onClick={() => onPage(meta.current_page - 1)}
+      >
+        ← Trước
+      </button>
+      {Array.from({ length: meta.last_page }, (_, i) => i + 1).map((p) => (
+        <button
+          key={p}
+          type="button"
+          className={`adm-btn adm-btn--sm ${p === meta.current_page ? 'adm-btn--gold' : 'adm-btn--outline'}`}
+          onClick={() => onPage(p)}
+        >
+          {p}
+        </button>
+      ))}
+      <button
+        type="button"
+        className="adm-btn adm-btn--outline adm-btn--sm"
+        disabled={meta.current_page >= meta.last_page}
+        onClick={() => onPage(meta.current_page + 1)}
+      >
+        Sau →
+      </button>
+    </div>
+  );
+}
+
+export function ImageUploadField({ label, value, onChange, onToast }) {
+  const [uploading, setUploading] = useState(false);
+
+  const handleFile = async (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const fd = new FormData();
+    fd.append('file', file);
+    setUploading(true);
+    try {
+      const res = await apiFetch('/api/admin/upload', {
+        method: 'POST',
+        body: fd,
+      });
+      onChange(res.url);
+      onToast?.(res.message);
+    } catch (err) {
+      onToast?.(err.message);
+    } finally {
+      setUploading(false);
+      e.target.value = '';
+    }
+  };
+
+  return (
+    <div className="adm-field">
+      <span>{label}</span>
+      <div className="adm-upload-row">
+        <input
+          type="text"
+          className="adm-input"
+          placeholder="/assets/img/b01-rose-peony.webp hoặc tải ảnh lên"
+          value={value || ''}
+          onChange={(e) => onChange(e.target.value)}
+        />
+        <label className="adm-btn adm-btn--outline" style={{ whiteSpace: 'nowrap' }}>
+          {uploading ? 'Đang tải...' : 'Tải ảnh'}
+          <input type="file" accept="image/*" hidden onChange={handleFile} disabled={uploading} />
+        </label>
+        {value && <img src={value} alt="" className="adm-thumb" />}
+      </div>
+    </div>
+  );
+}
+
+/* ==================== 1. DASHBOARD ==================== */
+export function DashboardModule({ onJumpModule }) {
+  const [data, setData] = useState(null);
+
+  useEffect(() => {
+    apiFetch('/api/admin/dashboard').then(setData).catch(() => {});
+  }, []);
+
+  if (!data) return <div className="adm-card">Đang tải bảng điều khiển...</div>;
+
+  const { stats, low_stock_products: lowStock = [], recent_orders: recentOrders = [] } = data;
+
+  return (
+    <div>
+      <div className="adm-kpi-grid">
+        <div className="adm-kpi is-gold">
+          <span>Tổng doanh thu (không tính đơn hủy)</span>
+          <strong>{formatVND(stats.revenue)}</strong>
+        </div>
+        <div className="adm-kpi is-alert">
+          <span>Đơn chờ xác nhận</span>
+          <strong>{stats.pending_orders}</strong>
+        </div>
+        <div className="adm-kpi">
+          <span>Tổng đơn đặt hoa</span>
+          <strong>{stats.total_orders}</strong>
+        </div>
+        <div className="adm-kpi">
+          <span>Tổng sản phẩm</span>
+          <strong>{stats.total_products}</strong>
+        </div>
+        <div className="adm-kpi is-alert">
+          <span>Sản phẩm sắp hết kho (≤ 5)</span>
+          <strong>{stats.low_stock_count}</strong>
+        </div>
+        <div className="adm-kpi">
+          <span>Thành viên đăng ký</span>
+          <strong>{stats.total_members}</strong>
+        </div>
+        <div className="adm-kpi">
+          <span>Liên hệ mới chưa xử lý</span>
+          <strong>{stats.new_contacts}</strong>
+        </div>
+      </div>
+
+      <div className="adm-grid-2">
+        <div className="adm-card">
+          <div className="adm-card-head">
+            <h3>Đơn hàng gần đây</h3>
+            <button
+              type="button"
+              className="adm-btn adm-btn--outline adm-btn--sm"
+              onClick={() => onJumpModule('orders')}
+            >
+              Quản lý tất cả đơn →
+            </button>
+          </div>
+          <div className="adm-table-wrap">
+            <table className="adm-table">
+              <thead>
+                <tr>
+                  <th>Mã đơn</th>
+                  <th>Khách hàng</th>
+                  <th>Tổng tiền</th>
+                  <th>Trạng thái</th>
+                </tr>
+              </thead>
+              <tbody>
+                {recentOrders.map((o) => (
+                  <tr key={o.id}>
+                    <td><b>{o.code}</b></td>
+                    <td>{o.customer_name}<br /><small>{o.customer_phone}</small></td>
+                    <td>{formatVND(o.total)}</td>
+                    <td><span className={`adm-badge adm-badge--${o.status}`}>{o.status_label}</span></td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <div className="adm-card">
+          <div className="adm-card-head">
+            <h3>Cảnh báo tồn kho thấp</h3>
+            <button
+              type="button"
+              className="adm-btn adm-btn--gold adm-btn--sm"
+              onClick={() => onJumpModule('stock')}
+            >
+              Nhập thêm hàng →
+            </button>
+          </div>
+          {lowStock.length === 0 ? (
+            <p style={{ color: 'var(--adm-muted)' }}>Tất cả sản phẩm đều còn tồn kho dồi dào.</p>
+          ) : (
+            <div className="adm-table-wrap">
+              <table className="adm-table">
+                <thead>
+                  <tr>
+                    <th>Sản phẩm</th>
+                    <th>Tồn hiện tại</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {lowStock.map((p) => (
+                    <tr key={p.id}>
+                      <td>{p.name}</td>
+                      <td>
+                        <span className="adm-badge adm-badge--off">Còn {p.stock} bó</span>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/* ==================== 2. SITE CONFIGURATION ==================== */
+export function SiteConfigModule({ onToast }) {
+  const [form, setForm] = useState(null);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState('');
+
+  useEffect(() => {
+    apiFetch('/api/admin/settings')
+      .then((res) => setForm(res.settings || {}))
+      .catch((err) => setError(err.message));
+  }, []);
+
+  if (!form) return <div className="adm-card">Đang tải cấu hình website...</div>;
+
+  const handleSave = async (e) => {
+    e.preventDefault();
+    setSaving(true);
+    setError('');
+    try {
+      const res = await apiFetch('/api/admin/settings', {
+        method: 'PUT',
+        body: form,
+      });
+      setForm(res.settings);
+      onToast(res.message);
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return (
+    <div className="adm-card">
+      <div className="adm-card-head">
+        <h2>Cấu hình thông tin Website (FUNC-ADM-CONFIG-01)</h2>
+      </div>
+      {error && <div className="adm-err">{error}</div>}
+
+      <form className="adm-form" onSubmit={handleSave}>
+        <div className="adm-grid-2">
+          <label className="adm-field">
+            <span>Tên Website *</span>
+            <input
+              type="text"
+              required
+              className="adm-input"
+              value={form.site_name || ''}
+              onChange={(e) => setForm({ ...form, site_name: e.target.value })}
+            />
+          </label>
+          <label className="adm-field">
+            <span>Khẩu hiệu (Tagline)</span>
+            <input
+              type="text"
+              className="adm-input"
+              value={form.tagline || ''}
+              onChange={(e) => setForm({ ...form, tagline: e.target.value })}
+            />
+          </label>
+        </div>
+
+        <div className="adm-grid-2">
+          <ImageUploadField
+            label="Logo Website"
+            value={form.logo}
+            onChange={(v) => setForm({ ...form, logo: v })}
+            onToast={onToast}
+          />
+          <ImageUploadField
+            label="Favicon"
+            value={form.favicon}
+            onChange={(v) => setForm({ ...form, favicon: v })}
+            onToast={onToast}
+          />
+        </div>
+
+        <div className="adm-grid-3">
+          <label className="adm-field">
+            <span>Số điện thoại Hotline *</span>
+            <input
+              type="text"
+              required
+              className="adm-input"
+              value={form.phone || ''}
+              onChange={(e) => setForm({ ...form, phone: e.target.value })}
+            />
+          </label>
+          <label className="adm-field">
+            <span>Số Zalo nhận đơn</span>
+            <input
+              type="text"
+              className="adm-input"
+              value={form.zalo || ''}
+              onChange={(e) => setForm({ ...form, zalo: e.target.value })}
+            />
+          </label>
+          <label className="adm-field">
+            <span>Email liên hệ</span>
+            <input
+              type="email"
+              className="adm-input"
+              value={form.email || ''}
+              onChange={(e) => setForm({ ...form, email: e.target.value })}
+            />
+          </label>
+        </div>
+
+        <div className="adm-grid-2">
+          <label className="adm-field">
+            <span>Địa chỉ cửa hàng / xưởng hoa *</span>
+            <input
+              type="text"
+              required
+              className="adm-input"
+              value={form.address || ''}
+              onChange={(e) => setForm({ ...form, address: e.target.value })}
+            />
+          </label>
+          <label className="adm-field">
+            <span>Giờ mở cửa</span>
+            <input
+              type="text"
+              className="adm-input"
+              value={form.hours || ''}
+              onChange={(e) => setForm({ ...form, hours: e.target.value })}
+            />
+          </label>
+        </div>
+
+        <div className="adm-grid-3">
+          <label className="adm-field">
+            <span>Facebook URL</span>
+            <input
+              type="text"
+              className="adm-input"
+              value={form.facebook_url || ''}
+              onChange={(e) => setForm({ ...form, facebook_url: e.target.value })}
+            />
+          </label>
+          <label className="adm-field">
+            <span>Instagram URL</span>
+            <input
+              type="text"
+              className="adm-input"
+              value={form.instagram_url || ''}
+              onChange={(e) => setForm({ ...form, instagram_url: e.target.value })}
+            />
+          </label>
+          <label className="adm-field">
+            <span>TikTok URL</span>
+            <input
+              type="text"
+              className="adm-input"
+              value={form.tiktok_url || ''}
+              onChange={(e) => setForm({ ...form, tiktok_url: e.target.value })}
+            />
+          </label>
+        </div>
+
+        <div className="adm-grid-2">
+          <label className="adm-field">
+            <span>Tiêu đề SEO mặc định</span>
+            <input
+              type="text"
+              className="adm-input"
+              value={form.seo_title || ''}
+              onChange={(e) => setForm({ ...form, seo_title: e.target.value })}
+            />
+          </label>
+          <label className="adm-field">
+            <span>Từ khóa SEO</span>
+            <input
+              type="text"
+              className="adm-input"
+              value={form.seo_keywords || ''}
+              onChange={(e) => setForm({ ...form, seo_keywords: e.target.value })}
+            />
+          </label>
+        </div>
+
+        <label className="adm-field">
+          <span>Mô tả SEO mặc định</span>
+          <textarea
+            rows={2}
+            className="adm-textarea"
+            value={form.seo_description || ''}
+            onChange={(e) => setForm({ ...form, seo_description: e.target.value })}
+          />
+        </label>
+
+        <div>
+          <button type="submit" className="adm-btn adm-btn--gold" disabled={saving}>
+            {saving ? 'Đang lưu...' : 'Lưu cấu hình Website'}
+          </button>
+        </div>
+      </form>
+    </div>
+  );
+}
+
+/* ==================== 3. CATEGORIES CRUD ==================== */
+export function CategoriesModule({ onToast }) {
+  const [rows, setRows] = useState([]);
+  const [meta, setMeta] = useState(null);
+  const [q, setQ] = useState('');
+  const [active, setActive] = useState('all');
+  const [page, setPage] = useState(1);
+  const [editing, setEditing] = useState(null);
+  const [err, setErr] = useState('');
+
+  const load = useCallback(() => {
+    const sp = new URLSearchParams({ q, active, page: String(page) });
+    apiFetch(`/api/admin/categories?${sp}`).then((res) => {
+      setRows(res.data || []);
+      setMeta(res.meta);
+    });
+  }, [q, active, page]);
+
+  useEffect(() => {
+    load();
+  }, [load]);
+
+  const openNew = () => {
+    setErr('');
+    setEditing({ name: '', slug: '', description: '', image: '/assets/img/b01-rose-peony.webp', featured: true, sort: 0, active: true });
+  };
+
+  const handleSave = async (e) => {
+    e.preventDefault();
+    setErr('');
+    try {
+      const isEdit = Boolean(editing.id);
+      const res = await apiFetch(isEdit ? `/api/admin/categories/${editing.id}` : '/api/admin/categories', {
+        method: isEdit ? 'PUT' : 'POST',
+        body: editing,
+      });
+      onToast(res.message);
+      setEditing(null);
+      load();
+    } catch (error) {
+      setErr(error.message);
+    }
+  };
+
+  const handleDelete = async (row) => {
+    if (!window.confirm(`Xác nhận xóa danh mục "${row.name}"?`)) return;
+    try {
+      const res = await apiFetch(`/api/admin/categories/${row.id}`, { method: 'DELETE' });
+      onToast(res.message);
+      load();
+    } catch (error) {
+      onToast(error.message);
+    }
+  };
+
+  return (
+    <div className="adm-card">
+      <div className="adm-card-head">
+        <h2>Quản lý Danh mục sản phẩm</h2>
+        <button type="button" className="adm-btn adm-btn--gold" onClick={openNew}>
+          + Thêm danh mục
+        </button>
+      </div>
+
+      <div className="adm-toolbar">
+        <input
+          type="search"
+          className="adm-input"
+          placeholder="Tìm theo tên hoặc slug danh mục..."
+          value={q}
+          onChange={(e) => { setQ(e.target.value); setPage(1); }}
+        />
+        <select className="adm-select" value={active} onChange={(e) => { setActive(e.target.value); setPage(1); }}>
+          <option value="all">Tất cả trạng thái</option>
+          <option value="1">Đang hiển thị</option>
+          <option value="0">Đang ẩn</option>
+        </select>
+      </div>
+
+      <div className="adm-table-wrap">
+        <table className="adm-table">
+          <thead>
+            <tr>
+              <th>Ảnh</th>
+              <th>Tên danh mục</th>
+              <th>Slug</th>
+              <th>Số SP</th>
+              <th>Nổi bật</th>
+              <th>Trạng thái</th>
+              <th>Thao tác</th>
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map((r) => (
+              <tr key={r.id}>
+                <td>{r.image && <img src={r.image} alt="" className="adm-thumb" />}</td>
+                <td><b>{r.name}</b></td>
+                <td><code>{r.slug}</code></td>
+                <td>{r.bouquets_count}</td>
+                <td>{r.featured ? '★ Có' : '—'}</td>
+                <td>
+                  <span className={`adm-badge ${r.active ? 'adm-badge--ok' : 'adm-badge--off'}`}>
+                    {r.active ? 'Hiển thị' : 'Đang ẩn'}
+                  </span>
+                </td>
+                <td>
+                  <div style={{ display: 'flex', gap: '0.4rem' }}>
+                    <button type="button" className="adm-btn adm-btn--outline adm-btn--sm" onClick={() => { setErr(''); setEditing({ ...r }); }}>
+                      Sửa
+                    </button>
+                    <button type="button" className="adm-btn adm-btn--danger adm-btn--sm" onClick={() => handleDelete(r)}>
+                      Xóa
+                    </button>
+                  </div>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+
+      <AdminPagination meta={meta} onPage={setPage} />
+
+      {editing && (
+        <div className="adm-modal-bg" onClick={() => setEditing(null)}>
+          <div className="adm-modal" onClick={(e) => e.stopPropagation()}>
+            <div className="adm-card-head">
+              <h3>{editing.id ? 'Cập nhật danh mục' : 'Thêm danh mục mới'}</h3>
+              <button type="button" className="adm-btn adm-btn--outline adm-btn--sm" onClick={() => setEditing(null)}>✕</button>
+            </div>
+            {err && <div className="adm-err">{err}</div>}
+            <form className="adm-form" onSubmit={handleSave}>
+              <div className="adm-grid-2">
+                <label className="adm-field">
+                  <span>Tên danh mục *</span>
+                  <input type="text" required className="adm-input" value={editing.name} onChange={(e) => setEditing({ ...editing, name: e.target.value })} />
+                </label>
+                <label className="adm-field">
+                  <span>Slug (để trống tự tạo)</span>
+                  <input type="text" className="adm-input" value={editing.slug || ''} onChange={(e) => setEditing({ ...editing, slug: e.target.value })} />
+                </label>
+              </div>
+              <ImageUploadField label="Ảnh đại diện danh mục" value={editing.image} onChange={(v) => setEditing({ ...editing, image: v })} onToast={onToast} />
+              <label className="adm-field">
+                <span>Mô tả ngắn</span>
+                <textarea rows={2} className="adm-textarea" value={editing.description || ''} onChange={(e) => setEditing({ ...editing, description: e.target.value })} />
+              </label>
+              <div className="adm-checks">
+                <label>
+                  <input type="checkbox" checked={Boolean(editing.featured)} onChange={(e) => setEditing({ ...editing, featured: e.target.checked })} />
+                  Hiển thị nổi bật trang chủ
+                </label>
+                <label>
+                  <input type="checkbox" checked={Boolean(editing.active)} onChange={(e) => setEditing({ ...editing, active: e.target.checked })} />
+                  Kích hoạt hiển thị
+                </label>
+              </div>
+              <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '0.6rem' }}>
+                <button type="button" className="adm-btn adm-btn--outline" onClick={() => setEditing(null)}>Hủy</button>
+                <button type="submit" className="adm-btn adm-btn--gold">Lưu danh mục</button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+/* ==================== 4. BRANDS CRUD ==================== */
+export function BrandsModule({ onToast }) {
+  const [rows, setRows] = useState([]);
+  const [meta, setMeta] = useState(null);
+  const [q, setQ] = useState('');
+  const [active, setActive] = useState('all');
+  const [page, setPage] = useState(1);
+  const [editing, setEditing] = useState(null);
+  const [err, setErr] = useState('');
+
+  const load = useCallback(() => {
+    const sp = new URLSearchParams({ q, active, page: String(page) });
+    apiFetch(`/api/admin/brands?${sp}`).then((res) => {
+      setRows(res.data || []);
+      setMeta(res.meta);
+    });
+  }, [q, active, page]);
+
+  useEffect(() => {
+    load();
+  }, [load]);
+
+  const handleSave = async (e) => {
+    e.preventDefault();
+    setErr('');
+    try {
+      const isEdit = Boolean(editing.id);
+      const res = await apiFetch(isEdit ? `/api/admin/brands/${editing.id}` : '/api/admin/brands', {
+        method: isEdit ? 'PUT' : 'POST',
+        body: editing,
+      });
+      onToast(res.message);
+      setEditing(null);
+      load();
+    } catch (error) {
+      setErr(error.message);
+    }
+  };
+
+  const handleDelete = async (row) => {
+    if (!window.confirm(`Xác nhận xóa thương hiệu "${row.name}"?`)) return;
+    try {
+      const res = await apiFetch(`/api/admin/brands/${row.id}`, { method: 'DELETE' });
+      onToast(res.message);
+      load();
+    } catch (error) {
+      onToast(error.message);
+    }
+  };
+
+  return (
+    <div className="adm-card">
+      <div className="adm-card-head">
+        <h2>Quản lý Thương hiệu / Nguồn hoa</h2>
+        <button
+          type="button"
+          className="adm-btn adm-btn--gold"
+          onClick={() => { setErr(''); setEditing({ name: '', slug: '', origin: '', description: '', sort: 0, active: true }); }}
+        >
+          + Thêm thương hiệu
+        </button>
+      </div>
+
+      <div className="adm-toolbar">
+        <input
+          type="search"
+          className="adm-input"
+          placeholder="Tìm theo tên thương hiệu hoặc xuất xứ..."
+          value={q}
+          onChange={(e) => { setQ(e.target.value); setPage(1); }}
+        />
+        <select className="adm-select" value={active} onChange={(e) => { setActive(e.target.value); setPage(1); }}>
+          <option value="all">Tất cả trạng thái</option>
+          <option value="1">Đang hoạt động</option>
+          <option value="0">Tạm ẩn</option>
+        </select>
+      </div>
+
+      <div className="adm-table-wrap">
+        <table className="adm-table">
+          <thead>
+            <tr>
+              <th>Tên thương hiệu / nông trại</th>
+              <th>Xuất xứ</th>
+              <th>Số sản phẩm</th>
+              <th>Trạng thái</th>
+              <th>Thao tác</th>
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map((r) => (
+              <tr key={r.id}>
+                <td><b>{r.name}</b></td>
+                <td>{r.origin || '—'}</td>
+                <td>{r.bouquets_count}</td>
+                <td>
+                  <span className={`adm-badge ${r.active ? 'adm-badge--ok' : 'adm-badge--off'}`}>
+                    {r.active ? 'Hoạt động' : 'Tạm ẩn'}
+                  </span>
+                </td>
+                <td>
+                  <div style={{ display: 'flex', gap: '0.4rem' }}>
+                    <button type="button" className="adm-btn adm-btn--outline adm-btn--sm" onClick={() => { setErr(''); setEditing({ ...r }); }}>
+                      Sửa
+                    </button>
+                    <button type="button" className="adm-btn adm-btn--danger adm-btn--sm" onClick={() => handleDelete(r)}>
+                      Xóa
+                    </button>
+                  </div>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+
+      <AdminPagination meta={meta} onPage={setPage} />
+
+      {editing && (
+        <div className="adm-modal-bg" onClick={() => setEditing(null)}>
+          <div className="adm-modal" onClick={(e) => e.stopPropagation()}>
+            <div className="adm-card-head">
+              <h3>{editing.id ? 'Cập nhật thương hiệu' : 'Thêm thương hiệu mới'}</h3>
+              <button type="button" className="adm-btn adm-btn--outline adm-btn--sm" onClick={() => setEditing(null)}>✕</button>
+            </div>
+            {err && <div className="adm-err">{err}</div>}
+            <form className="adm-form" onSubmit={handleSave}>
+              <div className="adm-grid-2">
+                <label className="adm-field">
+                  <span>Tên thương hiệu / vườn hoa *</span>
+                  <input type="text" required className="adm-input" value={editing.name} onChange={(e) => setEditing({ ...editing, name: e.target.value })} />
+                </label>
+                <label className="adm-field">
+                  <span>Xuất xứ</span>
+                  <input type="text" className="adm-input" placeholder="Lâm Đồng / Nhật Bản / Hà Lan..." value={editing.origin || ''} onChange={(e) => setEditing({ ...editing, origin: e.target.value })} />
+                </label>
+              </div>
+              <label className="adm-field">
+                <span>Mô tả</span>
+                <textarea rows={2} className="adm-textarea" value={editing.description || ''} onChange={(e) => setEditing({ ...editing, description: e.target.value })} />
+              </label>
+              <div className="adm-checks">
+                <label>
+                  <input type="checkbox" checked={Boolean(editing.active)} onChange={(e) => setEditing({ ...editing, active: e.target.checked })} />
+                  Kích hoạt hiển thị
+                </label>
+              </div>
+              <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '0.6rem' }}>
+                <button type="button" className="adm-btn adm-btn--outline" onClick={() => setEditing(null)}>Hủy</button>
+                <button type="submit" className="adm-btn adm-btn--gold">Lưu thương hiệu</button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+/* ==================== 5. PRODUCTS CRUD ==================== */
+export function ProductsModule({ onToast }) {
+  const [rows, setRows] = useState([]);
+  const [meta, setMeta] = useState(null);
+  const [options, setOptions] = useState({ categories: [], brands: [] });
+  const [q, setQ] = useState('');
+  const [catId, setCatId] = useState('all');
+  const [brandId, setBrandId] = useState('all');
+  const [active, setActive] = useState('all');
+  const [page, setPage] = useState(1);
+  const [editing, setEditing] = useState(null);
+  const [err, setErr] = useState('');
+
+  const load = useCallback(() => {
+    const sp = new URLSearchParams({ q, category_id: catId, brand_id: brandId, active, page: String(page) });
+    apiFetch(`/api/admin/products?${sp}`).then((res) => {
+      setRows(res.data || []);
+      setMeta(res.meta);
+      if (res.options) setOptions(res.options);
+    });
+  }, [q, catId, brandId, active, page]);
+
+  useEffect(() => {
+    load();
+  }, [load]);
+
+  const openNew = () => {
+    setErr('');
+    setEditing({
+      name: '',
+      sku: '',
+      category_id: options.categories[0]?.id || '',
+      brand_id: options.brands[0]?.id || '',
+      flowers: '',
+      description: '',
+      price: 650000,
+      sale_price: '',
+      stock: 15,
+      image: '/assets/img/b01-rose-peony.webp',
+      on_rack: false,
+      is_new: true,
+      active: true,
+    });
+  };
+
+  const handleSave = async (e) => {
+    e.preventDefault();
+    setErr('');
+    try {
+      const isEdit = Boolean(editing.id);
+      const payload = {
+        ...editing,
+        category_id: Number(editing.category_id),
+        brand_id: Number(editing.brand_id),
+        price: Number(editing.price),
+        sale_price: editing.sale_price ? Number(editing.sale_price) : null,
+        stock: Number(editing.stock),
+      };
+      const res = await apiFetch(isEdit ? `/api/admin/products/${editing.id}` : '/api/admin/products', {
+        method: isEdit ? 'PUT' : 'POST',
+        body: payload,
+      });
+      onToast(res.message);
+      setEditing(null);
+      load();
+    } catch (error) {
+      setErr(error.message);
+    }
+  };
+
+  const handleDelete = async (row) => {
+    if (!window.confirm(`Xác nhận xóa sản phẩm "${row.name}"?`)) return;
+    try {
+      const res = await apiFetch(`/api/admin/products/${row.id}`, { method: 'DELETE' });
+      onToast(res.message);
+      load();
+    } catch (error) {
+      onToast(error.message);
+    }
+  };
+
+  return (
+    <div className="adm-card">
+      <div className="adm-card-head">
+        <h2>Quản lý Sản phẩm hoa tươi</h2>
+        <button type="button" className="adm-btn adm-btn--gold" onClick={openNew}>
+          + Thêm sản phẩm mới
+        </button>
+      </div>
+
+      <div className="adm-toolbar">
+        <input
+          type="search"
+          className="adm-input"
+          placeholder="Tìm theo tên bó hoa, SKU, thành phần hoa..."
+          value={q}
+          onChange={(e) => { setQ(e.target.value); setPage(1); }}
+        />
+        <select className="adm-select" value={catId} onChange={(e) => { setCatId(e.target.value); setPage(1); }}>
+          <option value="all">Mọi danh mục</option>
+          {options.categories.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+        </select>
+        <select className="adm-select" value={brandId} onChange={(e) => { setBrandId(e.target.value); setPage(1); }}>
+          <option value="all">Mọi thương hiệu</option>
+          {options.brands.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}
+        </select>
+        <select className="adm-select" value={active} onChange={(e) => { setActive(e.target.value); setPage(1); }}>
+          <option value="all">Mọi trạng thái</option>
+          <option value="1">Đang bán</option>
+          <option value="0">Đang ẩn</option>
+        </select>
+      </div>
+
+      <div className="adm-table-wrap">
+        <table className="adm-table">
+          <thead>
+            <tr>
+              <th>Ảnh</th>
+              <th>Sản phẩm</th>
+              <th>Danh mục / Nguồn</th>
+              <th>Giá bán</th>
+              <th>Tồn kho</th>
+              <th>Trạng thái</th>
+              <th>Thao tác</th>
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map((r) => (
+              <tr key={r.id}>
+                <td><img src={r.image_url || r.image} alt="" className="adm-thumb" /></td>
+                <td>
+                  <b>{r.name}</b>
+                  <br />
+                  <small style={{ color: 'var(--adm-muted)' }}>{r.sku} · {r.flowers}</small>
+                </td>
+                <td>
+                  {r.category_name || '—'}
+                  <br />
+                  <small style={{ color: 'var(--adm-muted)' }}>{r.brand_name || '—'}</small>
+                </td>
+                <td>
+                  {r.sale_price ? (
+                    <>
+                      <b>{formatVND(r.sale_price)}</b>
+                      <br />
+                      <del style={{ fontSize: '0.75rem', color: 'var(--adm-muted)' }}>{formatVND(r.price)}</del>
+                    </>
+                  ) : (
+                    <b>{formatVND(r.price)}</b>
+                  )}
+                </td>
+                <td>
+                  <span className={`adm-badge ${r.stock <= 5 ? 'adm-badge--warn' : 'adm-badge--ok'}`}>
+                    {r.stock} bó
+                  </span>
+                </td>
+                <td>
+                  <span className={`adm-badge ${r.active ? 'adm-badge--ok' : 'adm-badge--off'}`}>
+                    {r.active ? 'Đang bán' : 'Đang ẩn'}
+                  </span>
+                </td>
+                <td>
+                  <div style={{ display: 'flex', gap: '0.4rem' }}>
+                    <button
+                      type="button"
+                      className="adm-btn adm-btn--outline adm-btn--sm"
+                      onClick={() => { setErr(''); setEditing({ ...r, sale_price: r.sale_price || '' }); }}
+                    >
+                      Sửa
+                    </button>
+                    <button type="button" className="adm-btn adm-btn--danger adm-btn--sm" onClick={() => handleDelete(r)}>
+                      Xóa
+                    </button>
+                  </div>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+
+      <AdminPagination meta={meta} onPage={setPage} />
+
+      {editing && (
+        <div className="adm-modal-bg" onClick={() => setEditing(null)}>
+          <div className="adm-modal" onClick={(e) => e.stopPropagation()}>
+            <div className="adm-card-head">
+              <h3>{editing.id ? 'Cập nhật sản phẩm' : 'Thêm sản phẩm mới'}</h3>
+              <button type="button" className="adm-btn adm-btn--outline adm-btn--sm" onClick={() => setEditing(null)}>✕</button>
+            </div>
+            {err && <div className="adm-err">{err}</div>}
+
+            <form className="adm-form" onSubmit={handleSave}>
+              <div className="adm-grid-2">
+                <label className="adm-field">
+                  <span>Tên tác phẩm hoa *</span>
+                  <input type="text" required className="adm-input" value={editing.name} onChange={(e) => setEditing({ ...editing, name: e.target.value })} />
+                </label>
+                <label className="adm-field">
+                  <span>Mã SKU (để trống tự sinh)</span>
+                  <input type="text" className="adm-input" value={editing.sku || ''} onChange={(e) => setEditing({ ...editing, sku: e.target.value })} />
+                </label>
+              </div>
+
+              <div className="adm-grid-2">
+                <label className="adm-field">
+                  <span>Danh mục *</span>
+                  <select required className="adm-select" value={editing.category_id || ''} onChange={(e) => setEditing({ ...editing, category_id: e.target.value })}>
+                    <option value="">-- Chọn danh mục --</option>
+                    {options.categories.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+                  </select>
+                </label>
+                <label className="adm-field">
+                  <span>Thương hiệu / Nguồn hoa *</span>
+                  <select required className="adm-select" value={editing.brand_id || ''} onChange={(e) => setEditing({ ...editing, brand_id: e.target.value })}>
+                    <option value="">-- Chọn thương hiệu --</option>
+                    {options.brands.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}
+                  </select>
+                </label>
+              </div>
+
+              <div className="adm-grid-3">
+                <label className="adm-field">
+                  <span>Giá gốc (VNĐ) *</span>
+                  <input type="number" min={10000} step={1000} required className="adm-input" value={editing.price} onChange={(e) => setEditing({ ...editing, price: e.target.value })} />
+                </label>
+                <label className="adm-field">
+                  <span>Giá khuyến mãi (VNĐ)</span>
+                  <input type="number" min={0} step={1000} className="adm-input" placeholder="Để trống nếu không giảm" value={editing.sale_price} onChange={(e) => setEditing({ ...editing, sale_price: e.target.value })} />
+                </label>
+                <label className="adm-field">
+                  <span>Tồn kho hiện tại *</span>
+                  <input type="number" min={0} required className="adm-input" value={editing.stock} onChange={(e) => setEditing({ ...editing, stock: e.target.value })} />
+                </label>
+              </div>
+
+              <label className="adm-field">
+                <span>Thành phần hoa chính *</span>
+                <input type="text" required className="adm-input" placeholder="Ví dụ: Hồng Juliet, mẫu đơn trắng, lá bạc..." value={editing.flowers} onChange={(e) => setEditing({ ...editing, flowers: e.target.value })} />
+              </label>
+
+              <ImageUploadField label="Ảnh sản phẩm *" value={editing.image} onChange={(v) => setEditing({ ...editing, image: v })} onToast={onToast} />
+
+              <label className="adm-field">
+                <span>Mô tả chi tiết</span>
+                <textarea rows={3} className="adm-textarea" value={editing.description || ''} onChange={(e) => setEditing({ ...editing, description: e.target.value })} />
+              </label>
+
+              <div className="adm-checks">
+                <label>
+                  <input type="checkbox" checked={Boolean(editing.active)} onChange={(e) => setEditing({ ...editing, active: e.target.checked })} />
+                  Đang mở bán
+                </label>
+                <label>
+                  <input type="checkbox" checked={Boolean(editing.is_new)} onChange={(e) => setEditing({ ...editing, is_new: e.target.checked })} />
+                  Gắn nhãn Mới
+                </label>
+                <label>
+                  <input type="checkbox" checked={Boolean(editing.on_rack)} onChange={(e) => setEditing({ ...editing, on_rack: e.target.checked })} />
+                  Treo trên kệ 3D Trang chủ
+                </label>
+              </div>
+
+              <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '0.6rem' }}>
+                <button type="button" className="adm-btn adm-btn--outline" onClick={() => setEditing(null)}>Hủy</button>
+                <button type="submit" className="adm-btn adm-btn--gold">Lưu sản phẩm</button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
