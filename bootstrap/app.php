@@ -10,7 +10,7 @@ use Illuminate\Foundation\Configuration\Middleware;
 use Illuminate\Http\Request;
 use Illuminate\Session\Middleware\StartSession;
 
-return Application::configure(basePath: dirname(__DIR__))
+$app = Application::configure(basePath: dirname(__DIR__))
     ->withRouting(
         web: __DIR__.'/../routes/web.php',
         api: __DIR__.'/../routes/api.php',
@@ -18,6 +18,8 @@ return Application::configure(basePath: dirname(__DIR__))
         health: '/up',
     )
     ->withMiddleware(function (Middleware $middleware): void {
+        $middleware->trustProxies(at: '*');
+
         $middleware->api(prepend: [
             EncryptCookies::class,
             AddQueuedCookiesToResponse::class,
@@ -34,3 +36,22 @@ return Application::configure(basePath: dirname(__DIR__))
             fn (Request $request) => $request->is('api/*') || $request->expectsJson(),
         );
     })->create();
+
+$defaultViewsPath = dirname(__DIR__).'/storage/framework/views';
+if (! is_writable($defaultViewsPath)) {
+    $tmpStorage = rtrim(sys_get_temp_dir(), '/\\').DIRECTORY_SEPARATOR.'tung-flower-storage';
+    foreach ([
+        $tmpStorage.'/app/public',
+        $tmpStorage.'/framework/cache/data',
+        $tmpStorage.'/framework/sessions',
+        $tmpStorage.'/framework/views',
+        $tmpStorage.'/logs',
+    ] as $dir) {
+        if (! is_dir($dir)) {
+            @mkdir($dir, 0777, true);
+        }
+    }
+    $app->useStoragePath($tmpStorage);
+}
+
+return $app;

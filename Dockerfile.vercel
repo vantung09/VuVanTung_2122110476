@@ -13,21 +13,31 @@ FROM dunglas/frankenphp:1-php8.4-alpine AS runtime
 WORKDIR /app
 
 RUN cp "$PHP_INI_DIR/php.ini-production" "$PHP_INI_DIR/php.ini" \
-    && install-php-extensions mbstring pdo_pgsql pdo_mysql
+    && install-php-extensions mbstring pdo_pgsql pdo_mysql pdo_sqlite
 
 COPY --from=composer:2 /usr/bin/composer /usr/bin/composer
 COPY . .
 COPY --from=frontend /app/public/build ./public/build
 
-RUN mkdir -p bootstrap/cache storage/framework/cache/data storage/framework/sessions storage/framework/views storage/logs \
+RUN mkdir -p bootstrap/cache database public/uploads \
+    storage/app/public storage/framework/cache/data storage/framework/sessions storage/framework/views storage/logs \
     && composer install --no-dev --no-interaction --no-progress --prefer-dist --optimize-autoloader \
-    && chmod -R a+rwX bootstrap/cache storage
+    && touch /app/database/database.seed.sqlite \
+    && APP_ENV=production APP_KEY="base64:$(php -r 'echo base64_encode(random_bytes(32));')" \
+       DB_CONNECTION=sqlite DB_DATABASE=/app/database/database.seed.sqlite \
+       SESSION_DRIVER=array CACHE_STORE=array \
+       php artisan migrate --force --seed \
+    && sed -i 's/\r$//' /app/docker-entrypoint.sh \
+    && chmod +x /app/docker-entrypoint.sh \
+    && chmod -R a+rwX bootstrap/cache database public/uploads storage
 
 COPY Caddyfile /etc/caddy/Caddyfile
 
 ENV PORT=80 \
     APP_ENV=production \
     APP_DEBUG=false \
-    LOG_CHANNEL=stderr
+    LOG_CHANNEL=stderr \
+    SESSION_DRIVER=cookie \
+    CACHE_STORE=file
 
-CMD ["frankenphp", "run", "--config", "/etc/caddy/Caddyfile"]
+CMD ["/app/docker-entrypoint.sh"]
