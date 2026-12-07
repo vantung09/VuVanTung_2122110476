@@ -49,7 +49,7 @@ class AdminCatalogController extends Controller
             'name' => 'required|string|max:100',
             'slug' => 'nullable|string|max:120|unique:categories,slug',
             'description' => 'nullable|string|max:1000',
-            'image' => 'nullable|string|max:255',
+            'image' => ['nullable', 'string', 'max:2048', 'regex:~^(/|https?://)~i'],
             'featured' => 'boolean',
             'sort' => 'nullable|integer|min:0|max:999',
             'active' => 'boolean',
@@ -83,7 +83,7 @@ class AdminCatalogController extends Controller
             'name' => 'required|string|max:100',
             'slug' => ['nullable', 'string', 'max:120', Rule::unique('categories', 'slug')->ignore($category->id)],
             'description' => 'nullable|string|max:1000',
-            'image' => 'nullable|string|max:255',
+            'image' => ['nullable', 'string', 'max:2048', 'regex:~^(/|https?://)~i'],
             'featured' => 'boolean',
             'sort' => 'nullable|integer|min:0|max:999',
             'active' => 'boolean',
@@ -407,7 +407,7 @@ class AdminCatalogController extends Controller
             'price' => 'required|integer|min:10000|max:100000000',
             'sale_price' => 'nullable|integer|min:0|lt:price',
             'stock' => 'required|integer|min:0|max:100000',
-            'image' => 'required|string|max:255',
+            'image' => ['required', 'string', 'max:2048', 'regex:~^(/|https?://)~i'],
             'on_rack' => 'boolean',
             'is_new' => 'boolean',
             'active' => 'boolean',
@@ -430,6 +430,8 @@ class AdminCatalogController extends Controller
             'price.required' => 'Vui lòng nhập giá bán.',
             'sale_price.lt' => 'Giá khuyến mãi phải nhỏ hơn giá gốc.',
             'image.required' => 'Vui lòng chọn hoặc tải lên hình ảnh sản phẩm.',
+            'image.regex' => 'Ảnh phải là đường dẫn bắt đầu bằng / hoặc link http(s)://.',
+            'image.max' => 'Link ảnh quá dài (tối đa 2048 ký tự).',
         ];
     }
 

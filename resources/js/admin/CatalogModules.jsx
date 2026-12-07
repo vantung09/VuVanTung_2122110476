@@ -67,7 +67,7 @@ export function ImageUploadField({ label, value, onChange, onToast }) {
         <input
           type="text"
           className="adm-input"
-          placeholder="/assets/img/b01-rose-peony.webp hoặc tải ảnh lên"
+          placeholder="Dán link ảnh https://... hoặc tải ảnh lên"
           value={value || ''}
           onChange={(e) => onChange(e.target.value)}
         />
