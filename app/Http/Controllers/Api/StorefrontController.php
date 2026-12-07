@@ -39,10 +39,10 @@ class StorefrontController extends Controller
 
         if ($keyword = trim((string) $request->query('q', ''))) {
             $query->where(function ($q) use ($keyword) {
-                $q->where('name', 'like', "%{$keyword}%")
-                    ->orWhere('flowers', 'like', "%{$keyword}%")
-                    ->orWhere('description', 'like', "%{$keyword}%")
-                    ->orWhere('sku', 'like', "%{$keyword}%");
+                $q->whereLike('name', "%{$keyword}%")
+                    ->orWhereLike('flowers', "%{$keyword}%")
+                    ->orWhereLike('description', "%{$keyword}%")
+                    ->orWhereLike('sku', "%{$keyword}%");
             });
         }
 
@@ -139,8 +139,8 @@ class StorefrontController extends Controller
 
         if ($keyword = trim((string) $request->query('q', ''))) {
             $query->where(function ($q) use ($keyword) {
-                $q->where('title', 'like', "%{$keyword}%")
-                    ->orWhere('excerpt', 'like', "%{$keyword}%");
+                $q->whereLike('title', "%{$keyword}%")
+                    ->orWhereLike('excerpt', "%{$keyword}%");
             });
         }
 

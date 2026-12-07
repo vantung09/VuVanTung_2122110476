@@ -24,7 +24,7 @@ class AdminContentController extends Controller
     {
         $q = PostCategory::withCount('posts');
         if ($kw = trim((string) $request->query('q', ''))) {
-            $q->where('name', 'like', "%{$kw}%");
+            $q->whereLike('name', "%{$kw}%");
         }
         if ($request->filled('active') && $request->query('active') !== 'all') {
             $q->where('active', $request->boolean('active'));
@@ -98,7 +98,7 @@ class AdminContentController extends Controller
     {
         $q = Post::with('category');
         if ($kw = trim((string) $request->query('q', ''))) {
-            $q->where(fn ($s) => $s->where('title', 'like', "%{$kw}%")->orWhere('excerpt', 'like', "%{$kw}%"));
+            $q->where(fn ($s) => $s->whereLike('title', "%{$kw}%")->orWhereLike('excerpt', "%{$kw}%"));
         }
         if ($request->filled('post_category_id') && $request->query('post_category_id') !== 'all') {
             $q->where('post_category_id', (int) $request->query('post_category_id'));
@@ -191,7 +191,7 @@ class AdminContentController extends Controller
     {
         $q = Page::query();
         if ($kw = trim((string) $request->query('q', ''))) {
-            $q->where(fn ($s) => $s->where('title', 'like', "%{$kw}%")->orWhere('slug', 'like', "%{$kw}%"));
+            $q->where(fn ($s) => $s->whereLike('title', "%{$kw}%")->orWhereLike('slug', "%{$kw}%"));
         }
         if ($request->filled('active') && $request->query('active') !== 'all') {
             $q->where('active', $request->boolean('active'));
@@ -262,7 +262,7 @@ class AdminContentController extends Controller
     {
         $q = Menu::query();
         if ($kw = trim((string) $request->query('q', ''))) {
-            $q->where(fn ($s) => $s->where('name', 'like', "%{$kw}%")->orWhere('url', 'like', "%{$kw}%"));
+            $q->where(fn ($s) => $s->whereLike('name', "%{$kw}%")->orWhereLike('url', "%{$kw}%"));
         }
         if ($request->filled('position') && $request->query('position') !== 'all') {
             $q->where('position', $request->query('position'));
@@ -345,7 +345,7 @@ class AdminContentController extends Controller
     {
         $q = Banner::query();
         if ($kw = trim((string) $request->query('q', ''))) {
-            $q->where(fn ($s) => $s->where('title', 'like', "%{$kw}%")->orWhere('subtitle', 'like', "%{$kw}%"));
+            $q->where(fn ($s) => $s->whereLike('title', "%{$kw}%")->orWhereLike('subtitle', "%{$kw}%"));
         }
         if ($request->filled('active') && $request->query('active') !== 'all') {
             $q->where('active', $request->boolean('active'));

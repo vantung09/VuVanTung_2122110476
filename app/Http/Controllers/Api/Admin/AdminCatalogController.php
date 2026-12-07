@@ -25,7 +25,7 @@ class AdminCatalogController extends Controller
         $q = Category::withCount('bouquets');
 
         if ($kw = trim((string) $request->query('q', ''))) {
-            $q->where(fn ($sub) => $sub->where('name', 'like', "%{$kw}%")->orWhere('slug', 'like', "%{$kw}%"));
+            $q->where(fn ($sub) => $sub->whereLike('name', "%{$kw}%")->orWhereLike('slug', "%{$kw}%"));
         }
         if ($request->filled('active') && $request->query('active') !== 'all') {
             $q->where('active', $request->boolean('active'));
@@ -130,7 +130,7 @@ class AdminCatalogController extends Controller
         $q = Brand::withCount('bouquets');
 
         if ($kw = trim((string) $request->query('q', ''))) {
-            $q->where(fn ($sub) => $sub->where('name', 'like', "%{$kw}%")->orWhere('origin', 'like', "%{$kw}%"));
+            $q->where(fn ($sub) => $sub->whereLike('name', "%{$kw}%")->orWhereLike('origin', "%{$kw}%"));
         }
         if ($request->filled('active') && $request->query('active') !== 'all') {
             $q->where('active', $request->boolean('active'));
@@ -234,9 +234,9 @@ class AdminCatalogController extends Controller
         $q = Bouquet::with(['category', 'brand', 'stems']);
 
         if ($kw = trim((string) $request->query('q', ''))) {
-            $q->where(fn ($sub) => $sub->where('name', 'like', "%{$kw}%")
-                ->orWhere('sku', 'like', "%{$kw}%")
-                ->orWhere('flowers', 'like', "%{$kw}%"));
+            $q->where(fn ($sub) => $sub->whereLike('name', "%{$kw}%")
+                ->orWhereLike('sku', "%{$kw}%")
+                ->orWhereLike('flowers', "%{$kw}%"));
         }
         if ($request->filled('category_id') && $request->query('category_id') !== 'all') {
             $q->where('category_id', (int) $request->query('category_id'));

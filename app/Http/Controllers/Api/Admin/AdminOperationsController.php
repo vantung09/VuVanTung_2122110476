@@ -32,9 +32,9 @@ class AdminOperationsController extends Controller
         $q = Order::withCount('orderItems');
 
         if ($kw = trim((string) $request->query('q', ''))) {
-            $q->where(fn ($s) => $s->where('code', 'like', "%{$kw}%")
-                ->orWhere('customer_name', 'like', "%{$kw}%")
-                ->orWhere('customer_phone', 'like', "%{$kw}%"));
+            $q->where(fn ($s) => $s->whereLike('code', "%{$kw}%")
+                ->orWhereLike('customer_name', "%{$kw}%")
+                ->orWhereLike('customer_phone', "%{$kw}%"));
         }
 
         if ($status = trim((string) $request->query('status', ''))) {
@@ -178,9 +178,9 @@ class AdminOperationsController extends Controller
         $q = User::where('role', 'member')->withCount('orders');
 
         if ($kw = trim((string) $request->query('q', ''))) {
-            $q->where(fn ($s) => $s->where('name', 'like', "%{$kw}%")
-                ->orWhere('email', 'like', "%{$kw}%")
-                ->orWhere('phone', 'like', "%{$kw}%"));
+            $q->where(fn ($s) => $s->whereLike('name', "%{$kw}%")
+                ->orWhereLike('email', "%{$kw}%")
+                ->orWhereLike('phone', "%{$kw}%"));
         }
         if ($status = trim((string) $request->query('status', ''))) {
             if ($status !== 'all') {
@@ -276,7 +276,7 @@ class AdminOperationsController extends Controller
     {
         $q = Promotion::withCount('orders');
         if ($kw = trim((string) $request->query('q', ''))) {
-            $q->where(fn ($s) => $s->where('code', 'like', "%{$kw}%")->orWhere('name', 'like', "%{$kw}%"));
+            $q->where(fn ($s) => $s->whereLike('code', "%{$kw}%")->orWhereLike('name', "%{$kw}%"));
         }
         if ($request->filled('active') && $request->query('active') !== 'all') {
             $q->where('active', $request->boolean('active'));
@@ -396,9 +396,9 @@ class AdminOperationsController extends Controller
     {
         $q = Contact::query();
         if ($kw = trim((string) $request->query('q', ''))) {
-            $q->where(fn ($s) => $s->where('name', 'like', "%{$kw}%")
-                ->orWhere('phone', 'like', "%{$kw}%")
-                ->orWhere('subject', 'like', "%{$kw}%"));
+            $q->where(fn ($s) => $s->whereLike('name', "%{$kw}%")
+                ->orWhereLike('phone', "%{$kw}%")
+                ->orWhereLike('subject', "%{$kw}%"));
         }
         if ($status = trim((string) $request->query('status', ''))) {
             if ($status !== 'all') {
@@ -465,9 +465,9 @@ class AdminOperationsController extends Controller
         $q = StockMovement::with(['items.bouquet:id,name,sku', 'creator:id,name']);
 
         if ($kw = trim((string) $request->query('q', ''))) {
-            $q->where(fn ($s) => $s->where('code', 'like', "%{$kw}%")
-                ->orWhere('partner_name', 'like', "%{$kw}%")
-                ->orWhere('reason', 'like', "%{$kw}%"));
+            $q->where(fn ($s) => $s->whereLike('code', "%{$kw}%")
+                ->orWhereLike('partner_name', "%{$kw}%")
+                ->orWhereLike('reason', "%{$kw}%"));
         }
         if ($type = trim((string) $request->query('type', ''))) {
             if (in_array($type, ['in', 'out'], true)) {
