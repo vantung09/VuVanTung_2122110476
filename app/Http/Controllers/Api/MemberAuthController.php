@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
+use App\Mail\PasswordResetOtpMail;
 use App\Models\User;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -10,7 +11,9 @@ use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Mail;
 use Illuminate\Validation\ValidationException;
+use Throwable;
 
 class MemberAuthController extends Controller
 {
@@ -133,10 +136,18 @@ class MemberAuthController extends Controller
             ]
         );
 
-        logger()->info("Password reset OTP for {$email}: {$code}");
+        try {
+            Mail::to($email)->send(new PasswordResetOtpMail($user->name, $code));
+        } catch (Throwable $exception) {
+            report($exception);
+
+            return response()->json([
+                'message' => 'Chưa gửi được email khôi phục, vui lòng thử lại sau ít phút.',
+            ], 503);
+        }
 
         return response()->json([
-            'message' => 'Đã tạo mã khôi phục mật khẩu (hiệu lực 30 phút).',
+            'message' => 'Đã gửi mã khôi phục tới '.$email.' (hiệu lực 30 phút). Kiểm tra cả hộp thư Spam.',
             'dev_otp' => app()->environment('local', 'testing') ? $code : null,
         ]);
     }

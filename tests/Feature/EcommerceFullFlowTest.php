@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Mail\PasswordResetOtpMail;
 use App\Models\Bouquet;
 use App\Models\Brand;
 use App\Models\Category;
@@ -10,6 +11,7 @@ use App\Models\Post;
 use App\Models\User;
 use Database\Seeders\DatabaseSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Mail;
 use Tests\TestCase;
 
 class EcommerceFullFlowTest extends TestCase
@@ -93,12 +95,14 @@ class EcommerceFullFlowTest extends TestCase
         $userId = $reg->json('user.id');
         $this->assertNotNull($userId);
 
-        // 2. Forgot & Reset password flow
+        // 2. Forgot & Reset password flow (OTP is emailed to the member)
+        Mail::fake();
         $otpRes = $this->postJson('/api/auth/forgot-password', [
             'email' => 'minhthu@example.com',
         ])->assertOk();
         $otp = $otpRes->json('dev_otp');
         $this->assertNotEmpty($otp);
+        Mail::assertSent(PasswordResetOtpMail::class, fn (PasswordResetOtpMail $mail): bool => $mail->hasTo('minhthu@example.com') && $mail->otpCode === $otp);
 
         $this->postJson('/api/auth/reset-password', [
             'email' => 'minhthu@example.com',
