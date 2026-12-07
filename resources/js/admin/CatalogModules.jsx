@@ -38,6 +38,7 @@ export function AdminPagination({ meta, onPage }) {
 
 export function ImageUploadField({ label, value, onChange, onToast }) {
   const [uploading, setUploading] = useState(false);
+  const [broken, setBroken] = useState(false);
 
   const handleFile = async (e) => {
     const file = e.target.files?.[0];
@@ -50,6 +51,7 @@ export function ImageUploadField({ label, value, onChange, onToast }) {
         method: 'POST',
         body: fd,
       });
+      setBroken(false);
       onChange(res.url);
       onToast?.(res.message);
     } catch (err) {
@@ -60,23 +62,40 @@ export function ImageUploadField({ label, value, onChange, onToast }) {
     }
   };
 
+  const trimmed = (value || '').trim();
+  const isValidFormat = !trimmed || /^(\/|https?:\/\/)/i.test(trimmed);
+
+  useEffect(() => {
+    setBroken(false);
+  }, [trimmed]);
+
   return (
     <div className="adm-field">
       <span>{label}</span>
       <div className="adm-upload-row">
         <input
           type="text"
+          inputMode="url"
           className="adm-input"
-          placeholder="Dán link ảnh https://... hoặc tải ảnh lên"
+          placeholder="Dán link ảnh https://... hoặc bấm Tải ảnh"
           value={value || ''}
-          onChange={(e) => onChange(e.target.value)}
+          onChange={(e) => {
+            setBroken(false);
+            onChange(e.target.value.trim());
+          }}
         />
         <label className="adm-btn adm-btn--outline" style={{ whiteSpace: 'nowrap' }}>
           {uploading ? 'Đang tải...' : 'Tải ảnh'}
           <input type="file" accept="image/*" hidden onChange={handleFile} disabled={uploading} />
         </label>
-        {value && <img src={value} alt="" className="adm-thumb" />}
+        {trimmed && isValidFormat && !broken && (
+          <img src={trimmed} alt="" className="adm-thumb" onError={() => setBroken(true)} />
+        )}
       </div>
+      {!isValidFormat && <small className="adm-hint adm-hint--error">Link phải bắt đầu bằng https:// (hoặc / với ảnh trong web).</small>}
+      {isValidFormat && broken && (
+        <small className="adm-hint adm-hint--error">Không xem trước được ảnh từ link này. Hãy dùng link trực tiếp tới file ảnh (chuột phải vào ảnh → Sao chép địa chỉ hình ảnh).</small>
+      )}
     </div>
   );
 }

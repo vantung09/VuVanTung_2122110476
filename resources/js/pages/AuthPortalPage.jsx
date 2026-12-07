@@ -101,25 +101,6 @@ function LoginView({ onUserChanged, onNavigate, onToast }) {
           <p className="eyebrow">Thành viên Tùng Flower</p>
           <h1 className="h2">Đăng nhập <em>tài khoản</em></h1>
 
-          <div className="ec-demo-box">
-            <span>Tài khoản mẫu để kiểm thử nhanh:</span>
-            <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap', marginTop: '0.45rem' }}>
-              <button
-                type="button"
-                className="ec-mini-tag"
-                onClick={() => {
-                  setEmail('khachhang@tungflower.vn');
-                  setPassword('Member@123');
-                }}
-              >
-                Điền TK Thành viên (khachhang@tungflower.vn)
-              </button>
-              <a href="/admin/login" className="ec-mini-tag">
-                Đến trang Quản trị Admin →
-              </a>
-            </div>
-          </div>
-
           {error && <div className="ec-err-banner">{error}</div>}
 
           <form className="ec-form" onSubmit={handleSubmit}>
@@ -129,7 +110,8 @@ function LoginView({ onUserChanged, onNavigate, onToast }) {
                 type="email"
                 required
                 className="ec-input"
-                placeholder="khachhang@tungflower.vn"
+                placeholder="email@cuaban.vn"
+                autoComplete="username"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
               />
@@ -142,6 +124,7 @@ function LoginView({ onUserChanged, onNavigate, onToast }) {
                 required
                 className="ec-input"
                 placeholder="••••••••"
+                autoComplete="current-password"
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
               />
@@ -316,7 +299,7 @@ function RegisterView({ onUserChanged, onNavigate, onToast }) {
 
 function ForgotPasswordView({ onNavigate, onToast }) {
   const [step, setStep] = useState(1);
-  const [email, setEmail] = useState('khachhang@tungflower.vn');
+  const [email, setEmail] = useState('');
   const [token, setToken] = useState('');
   const [devOtp, setDevOtp] = useState('');
   const [password, setPassword] = useState('');

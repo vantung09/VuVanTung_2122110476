@@ -155,7 +155,7 @@ class AdminCatalogController extends Controller
             'slug' => 'nullable|string|max:120|unique:brands,slug',
             'origin' => 'nullable|string|max:100',
             'description' => 'nullable|string|max:1000',
-            'logo' => 'nullable|string|max:255',
+            'logo' => ['nullable', 'string', 'max:2048', 'regex:~^(/|https?://)~i'],
             'sort' => 'nullable|integer|min:0|max:999',
             'active' => 'boolean',
         ], [
@@ -188,7 +188,7 @@ class AdminCatalogController extends Controller
             'slug' => ['nullable', 'string', 'max:120', Rule::unique('brands', 'slug')->ignore($brand->id)],
             'origin' => 'nullable|string|max:100',
             'description' => 'nullable|string|max:1000',
-            'logo' => 'nullable|string|max:255',
+            'logo' => ['nullable', 'string', 'max:2048', 'regex:~^(/|https?://)~i'],
             'sort' => 'nullable|integer|min:0|max:999',
             'active' => 'boolean',
         ]);

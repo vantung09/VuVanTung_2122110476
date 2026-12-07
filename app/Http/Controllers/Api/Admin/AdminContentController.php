@@ -123,7 +123,7 @@ class AdminContentController extends Controller
             'slug' => 'nullable|string|max:200|unique:posts,slug',
             'excerpt' => 'nullable|string|max:600',
             'content' => 'required|string',
-            'thumbnail' => 'nullable|string|max:255',
+            'thumbnail' => ['nullable', 'string', 'max:2048', 'regex:~^(/|https?://)~i'],
             'author' => 'nullable|string|max:100',
             'active' => 'boolean',
         ], [
@@ -156,7 +156,7 @@ class AdminContentController extends Controller
             'slug' => ['nullable', 'string', 'max:200', Rule::unique('posts', 'slug')->ignore($post->id)],
             'excerpt' => 'nullable|string|max:600',
             'content' => 'required|string',
-            'thumbnail' => 'nullable|string|max:255',
+            'thumbnail' => ['nullable', 'string', 'max:2048', 'regex:~^(/|https?://)~i'],
             'author' => 'nullable|string|max:100',
             'active' => 'boolean',
         ]);
@@ -363,7 +363,7 @@ class AdminContentController extends Controller
         $v = $request->validate([
             'title' => 'required|string|max:140',
             'subtitle' => 'nullable|string|max:255',
-            'image' => 'required|string|max:255',
+            'image' => ['required', 'string', 'max:2048', 'regex:~^(/|https?://)~i'],
             'link_url' => 'nullable|string|max:255',
             'button_text' => 'nullable|string|max:60',
             'sort' => 'nullable|integer|min:0',
@@ -394,7 +394,7 @@ class AdminContentController extends Controller
         $v = $request->validate([
             'title' => 'required|string|max:140',
             'subtitle' => 'nullable|string|max:255',
-            'image' => 'required|string|max:255',
+            'image' => ['required', 'string', 'max:2048', 'regex:~^(/|https?://)~i'],
             'link_url' => 'nullable|string|max:255',
             'button_text' => 'nullable|string|max:60',
             'sort' => 'nullable|integer|min:0',

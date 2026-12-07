@@ -1180,3 +1180,7 @@ button {
     animation: none;
   }
 }
+
+.adm-hint--error {
+  color: #b3261e;
+}

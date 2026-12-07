@@ -165,8 +165,8 @@ class AdminAuthController extends Controller
         $v = $request->validate([
             'site_name' => 'required|string|max:100',
             'tagline' => 'nullable|string|max:120',
-            'logo' => 'nullable|string|max:255',
-            'favicon' => 'nullable|string|max:255',
+            'logo' => ['nullable', 'string', 'max:2048', 'regex:~^(/|https?://)~i'],
+            'favicon' => ['nullable', 'string', 'max:2048', 'regex:~^(/|https?://)~i'],
             'email' => 'nullable|email|max:120',
             'phone' => 'required|string|max:30',
             'zalo' => 'nullable|string|max:30',
