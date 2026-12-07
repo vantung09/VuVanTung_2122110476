@@ -1,5 +1,14 @@
 :{$PORT:80} {
     root * /app/public
     encode zstd gzip
+
+    # Vite output is content-hashed: cache forever in browser and Vercel edge.
+    @hashed path /build/assets/*
+    header @hashed Cache-Control "public, max-age=31536000, immutable"
+
+    # Images and other static files: browser 1 day, edge 7 days.
+    @static path /assets/* /uploads/* /favicon.ico /robots.txt
+    header @static Cache-Control "public, max-age=86400, s-maxage=604800, stale-while-revalidate=86400"
+
     php_server
 }

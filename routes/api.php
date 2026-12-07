@@ -9,16 +9,26 @@ use App\Http\Controllers\Api\CatalogController;
 use App\Http\Controllers\Api\MemberAuthController;
 use App\Http\Controllers\Api\OrderController;
 use App\Http\Controllers\Api\StorefrontController;
+use App\Http\Middleware\PublicCache;
+use Illuminate\Cookie\Middleware\AddQueuedCookiesToResponse;
+use Illuminate\Cookie\Middleware\EncryptCookies;
+use Illuminate\Session\Middleware\StartSession;
 use Illuminate\Support\Facades\Route;
 
 // ==================== STOREFRONT PUBLIC API ====================
-Route::get('/catalog', [CatalogController::class, 'index']);
-Route::get('/products', [StorefrontController::class, 'products']);
-Route::get('/products/{slug}', [StorefrontController::class, 'productDetail']);
-Route::get('/posts', [StorefrontController::class, 'posts']);
+// Read-only, not user-specific: no session cookie, so the CDN can cache them briefly.
+Route::middleware(PublicCache::class.':30')
+    ->withoutMiddleware([EncryptCookies::class, AddQueuedCookiesToResponse::class, StartSession::class])
+    ->group(function () {
+        Route::get('/catalog', [CatalogController::class, 'index']);
+        Route::get('/products', [StorefrontController::class, 'products']);
+        Route::get('/products/{slug}', [StorefrontController::class, 'productDetail']);
+        Route::get('/posts', [StorefrontController::class, 'posts']);
+        Route::get('/pages', [StorefrontController::class, 'pages']);
+        Route::get('/pages/{slug}', [StorefrontController::class, 'pageDetail']);
+    });
+// Not cached: each visit increments the post's view counter.
 Route::get('/posts/{slug}', [StorefrontController::class, 'postDetail']);
-Route::get('/pages', [StorefrontController::class, 'pages']);
-Route::get('/pages/{slug}', [StorefrontController::class, 'pageDetail']);
 Route::post('/contacts', [StorefrontController::class, 'submitContact']);
 
 // ==================== CART & CHECKOUT API ====================

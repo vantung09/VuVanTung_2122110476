@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import React, { Suspense, lazy, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import gsap from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
@@ -13,17 +13,17 @@ import SeasonsSection from './components/SeasonsSection';
 import AtelierSection from './components/AtelierSection';
 import OrderDrawer from './components/OrderDrawer';
 
-import ShopPage from './pages/ShopPage';
-import ProductDetailPage from './pages/ProductDetailPage';
-import CartCheckoutPage from './pages/CartCheckoutPage';
-import AuthPortalPage from './pages/AuthPortalPage';
-import {
-  BlogListPage,
-  BlogDetailPage,
-  StaticPageView,
-  ContactPage,
-  NotFoundView,
-} from './pages/ContentPages';
+// Secondary pages load on demand so the home page ships less JavaScript.
+const ShopPage = lazy(() => import('./pages/ShopPage'));
+const ProductDetailPage = lazy(() => import('./pages/ProductDetailPage'));
+const CartCheckoutPage = lazy(() => import('./pages/CartCheckoutPage'));
+const AuthPortalPage = lazy(() => import('./pages/AuthPortalPage'));
+const contentPage = (name) => lazy(() => import('./pages/ContentPages').then((m) => ({ default: m[name] })));
+const BlogListPage = contentPage('BlogListPage');
+const BlogDetailPage = contentPage('BlogDetailPage');
+const StaticPageView = contentPage('StaticPageView');
+const ContactPage = contentPage('ContactPage');
+const NotFoundView = contentPage('NotFoundView');
 import { apiFetch } from './utils/api';
 
 gsap.registerPlugin(ScrollTrigger);
@@ -630,6 +630,7 @@ export default function App() {
       )}
 
       <main>
+        <Suspense fallback={<div className="page-loading" aria-busy="true" style={{ minHeight: '60vh' }} />}>
         {isHome ? (
           <>
             {/* 1. HERO */}
@@ -845,6 +846,7 @@ export default function App() {
         ) : (
           <NotFoundView onNavigate={navigate} />
         )}
+        </Suspense>
       </main>
 
       {/* GLOBAL SITE FOOTER */}
