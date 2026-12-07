@@ -101,7 +101,37 @@ class AdminAuthController extends Controller
             'created_at' => $o->created_at?->format('H:i d/m/Y'),
         ]);
 
+        $since = now()->subDays(6)->startOfDay();
+        $dailyTotals = Order::where('status', '!=', 'cancelled')
+            ->where('created_at', '>=', $since)
+            ->get(['total', 'created_at'])
+            ->groupBy(fn (Order $o) => $o->created_at->format('Y-m-d'));
+        $revenueByDay = collect(range(6, 0))->map(function (int $daysAgo) use ($dailyTotals) {
+            $day = now()->subDays($daysAgo);
+            $orders = $dailyTotals->get($day->format('Y-m-d'), collect());
+
+            return [
+                'date' => $day->format('d/m'),
+                'revenue' => (int) $orders->sum('total'),
+                'orders' => $orders->count(),
+            ];
+        })->values();
+
+        $topProducts = Bouquet::orderByDesc('sold_count')
+            ->take(5)
+            ->get(['id', 'name', 'image', 'sold_count', 'price', 'sale_price', 'stock'])
+            ->map(fn (Bouquet $b) => [
+                'id' => $b->id,
+                'name' => $b->name,
+                'image' => CatalogController::img($b->image, '/assets/img/b01-rose-peony.webp'),
+                'sold_count' => $b->sold_count,
+                'price' => $b->effectivePrice(),
+                'stock' => $b->stock,
+            ]);
+
         return response()->json([
+            'revenue_by_day' => $revenueByDay,
+            'top_products' => $topProducts,
             'stats' => [
                 'revenue' => $revenue,
                 'pending_orders' => $pendingOrders,

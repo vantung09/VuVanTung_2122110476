@@ -91,7 +91,7 @@ class StorefrontController extends Controller
 
     public function productDetail(string $slug): JsonResponse
     {
-        $product = Bouquet::with(['category', 'brand'])
+        $product = Bouquet::with(['category', 'brand', 'stems'])
             ->where('slug', $slug)
             ->where('active', true)
             ->first();
@@ -110,7 +110,16 @@ class StorefrontController extends Controller
             ->map(fn (Bouquet $x) => $this->formatProduct($x));
 
         return response()->json([
-            'product' => $this->formatProduct($product),
+            'product' => $this->formatProduct($product) + [
+                'composition' => array_map(
+                    fn (array $row) => [
+                        'name' => $row['name'],
+                        'qty' => $row['qty'],
+                        'image' => CatalogController::img($row['image'], null),
+                    ],
+                    $product->compositionRows(),
+                ),
+            ],
             'related' => $related,
         ]);
     }

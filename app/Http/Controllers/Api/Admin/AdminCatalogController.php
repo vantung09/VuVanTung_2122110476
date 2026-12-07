@@ -7,10 +7,12 @@ use App\Http\Controllers\Controller;
 use App\Models\Bouquet;
 use App\Models\Brand;
 use App\Models\Category;
+use App\Models\Stem;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 
@@ -229,7 +231,7 @@ class AdminCatalogController extends Controller
 
     public function products(Request $request): JsonResponse
     {
-        $q = Bouquet::with(['category', 'brand']);
+        $q = Bouquet::with(['category', 'brand', 'stems']);
 
         if ($kw = trim((string) $request->query('q', ''))) {
             $q->where(fn ($sub) => $sub->where('name', 'like', "%{$kw}%")
@@ -269,6 +271,7 @@ class AdminCatalogController extends Controller
                 'on_rack' => $b->on_rack,
                 'is_new' => $b->is_new,
                 'active' => $b->active,
+                'composition' => $this->presentComposition($b),
             ]),
             'meta' => [
                 'current_page' => $p->currentPage(),
@@ -278,56 +281,46 @@ class AdminCatalogController extends Controller
             'options' => [
                 'categories' => Category::orderBy('sort')->get(['id', 'name']),
                 'brands' => Brand::orderBy('sort')->get(['id', 'name']),
+                'stems' => Stem::orderBy('sort')->get()->map(fn (Stem $stem) => [
+                    'id' => $stem->id,
+                    'name' => $stem->name,
+                    'price' => $stem->price,
+                    'image' => CatalogController::img($stem->image, null),
+                    'filler' => $stem->filler,
+                ]),
             ],
         ]);
     }
 
     public function storeProduct(Request $request): JsonResponse
     {
-        $v = $request->validate([
-            'name' => 'required|string|max:140',
-            'slug' => 'nullable|string|max:150|unique:bouquets,slug',
-            'sku' => 'nullable|string|max:40',
-            'category_id' => 'required|integer|exists:categories,id',
-            'brand_id' => 'required|integer|exists:brands,id',
-            'flowers' => 'required|string|max:220',
-            'description' => 'nullable|string|max:4000',
-            'price' => 'required|integer|min:10000|max:100000000',
-            'sale_price' => 'nullable|integer|min:0|lt:price',
-            'stock' => 'required|integer|min:0|max:100000',
-            'image' => 'required|string|max:255',
-            'on_rack' => 'boolean',
-            'is_new' => 'boolean',
-            'active' => 'boolean',
-        ], [
-            'name.required' => 'Tên sản phẩm không được để trống.',
-            'category_id.required' => 'Vui lòng chọn danh mục.',
-            'brand_id.required' => 'Vui lòng chọn thương hiệu / nguồn hoa.',
-            'flowers.required' => 'Vui lòng nhập thành phần hoa chính.',
-            'price.required' => 'Vui lòng nhập giá bán.',
-            'sale_price.lt' => 'Giá khuyến mãi phải nhỏ hơn giá gốc.',
-            'image.required' => 'Vui lòng chọn hoặc tải lên hình ảnh sản phẩm.',
-        ]);
+        $v = $request->validate($this->productRules(), $this->productMessages());
 
         $slug = ! empty($v['slug']) ? Str::slug($v['slug']) : $this->uniqueSlug(Bouquet::class, $v['name']);
         $salePrice = ! empty($v['sale_price']) ? (int) $v['sale_price'] : null;
+        $composition = $this->normalizeComposition($v['stems'] ?? []);
 
-        $product = Bouquet::create([
-            'name' => $v['name'],
-            'slug' => $slug,
-            'sku' => $v['sku'] ?: 'TF-'.strtoupper(Str::random(6)),
-            'category_id' => $v['category_id'],
-            'brand_id' => $v['brand_id'],
-            'flowers' => $v['flowers'],
-            'description' => $v['description'] ?? null,
-            'price' => (int) $v['price'],
-            'sale_price' => $salePrice,
-            'stock' => (int) $v['stock'],
-            'image' => $v['image'],
-            'on_rack' => $v['on_rack'] ?? false,
-            'is_new' => $v['is_new'] ?? true,
-            'active' => $v['active'] ?? true,
-        ]);
+        $product = DB::transaction(function () use ($v, $slug, $salePrice, $composition): Bouquet {
+            $product = Bouquet::create([
+                'name' => $v['name'],
+                'slug' => $slug,
+                'sku' => ($v['sku'] ?? null) ?: 'TF-'.strtoupper(Str::random(6)),
+                'category_id' => $v['category_id'],
+                'brand_id' => $v['brand_id'],
+                'flowers' => $this->flowersText($v['flowers'] ?? null, $composition),
+                'description' => $v['description'] ?? null,
+                'price' => (int) $v['price'],
+                'sale_price' => $salePrice,
+                'stock' => (int) $v['stock'],
+                'image' => $v['image'],
+                'on_rack' => $v['on_rack'] ?? false,
+                'is_new' => $v['is_new'] ?? true,
+                'active' => $v['active'] ?? true,
+            ]);
+            $product->stems()->sync($composition);
+
+            return $product;
+        });
 
         Cache::forget(CatalogController::CACHE_KEY);
 
@@ -339,41 +332,32 @@ class AdminCatalogController extends Controller
 
     public function updateProduct(Request $request, Bouquet $product): JsonResponse
     {
-        $v = $request->validate([
-            'name' => 'required|string|max:140',
-            'slug' => ['nullable', 'string', 'max:150', Rule::unique('bouquets', 'slug')->ignore($product->id)],
-            'sku' => 'nullable|string|max:40',
-            'category_id' => 'required|integer|exists:categories,id',
-            'brand_id' => 'required|integer|exists:brands,id',
-            'flowers' => 'required|string|max:220',
-            'description' => 'nullable|string|max:4000',
-            'price' => 'required|integer|min:10000|max:100000000',
-            'sale_price' => 'nullable|integer|min:0|lt:price',
-            'stock' => 'required|integer|min:0|max:100000',
-            'image' => 'required|string|max:255',
-            'on_rack' => 'boolean',
-            'is_new' => 'boolean',
-            'active' => 'boolean',
-        ], [
-            'sale_price.lt' => 'Giá khuyến mãi phải nhỏ hơn giá gốc.',
-        ]);
+        $v = $request->validate($this->productRules($product), $this->productMessages());
+        $composition = array_key_exists('stems', $v) ? $this->normalizeComposition($v['stems'] ?? []) : null;
 
-        $product->update([
-            'name' => $v['name'],
-            'slug' => ! empty($v['slug']) ? Str::slug($v['slug']) : $product->slug,
-            'sku' => $v['sku'] ?: $product->sku,
-            'category_id' => $v['category_id'],
-            'brand_id' => $v['brand_id'],
-            'flowers' => $v['flowers'],
-            'description' => $v['description'] ?? null,
-            'price' => (int) $v['price'],
-            'sale_price' => ! empty($v['sale_price']) ? (int) $v['sale_price'] : null,
-            'stock' => (int) $v['stock'],
-            'image' => $v['image'],
-            'on_rack' => $v['on_rack'] ?? $product->on_rack,
-            'is_new' => $v['is_new'] ?? $product->is_new,
-            'active' => $v['active'] ?? $product->active,
-        ]);
+        DB::transaction(function () use ($v, $product, $composition): void {
+            $product->update([
+                'name' => $v['name'],
+                'slug' => ! empty($v['slug']) ? Str::slug($v['slug']) : $product->slug,
+                'sku' => ($v['sku'] ?? null) ?: $product->sku,
+                'category_id' => $v['category_id'],
+                'brand_id' => $v['brand_id'],
+                'flowers' => $composition === null && empty($v['flowers'])
+                    ? $product->flowers
+                    : $this->flowersText($v['flowers'] ?? null, $composition ?? []),
+                'description' => $v['description'] ?? null,
+                'price' => (int) $v['price'],
+                'sale_price' => ! empty($v['sale_price']) ? (int) $v['sale_price'] : null,
+                'stock' => (int) $v['stock'],
+                'image' => $v['image'],
+                'on_rack' => $v['on_rack'] ?? $product->on_rack,
+                'is_new' => $v['is_new'] ?? $product->is_new,
+                'active' => $v['active'] ?? $product->active,
+            ]);
+            if ($composition !== null) {
+                $product->stems()->sync($composition);
+            }
+        });
 
         Cache::forget(CatalogController::CACHE_KEY);
 
@@ -402,6 +386,97 @@ class AdminCatalogController extends Controller
         Cache::forget(CatalogController::CACHE_KEY);
 
         return response()->json(['message' => "Đã xóa sản phẩm \"{$name}\"."]);
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function productRules(?Bouquet $product = null): array
+    {
+        return [
+            'name' => 'required|string|max:140',
+            'slug' => ['nullable', 'string', 'max:150', Rule::unique('bouquets', 'slug')->ignore($product?->id)],
+            'sku' => 'nullable|string|max:40',
+            'category_id' => 'required|integer|exists:categories,id',
+            'brand_id' => 'required|integer|exists:brands,id',
+            'flowers' => 'nullable|required_without:stems|string|max:220',
+            'stems' => 'nullable|array|max:40',
+            'stems.*.id' => 'required|integer|distinct|exists:stems,id',
+            'stems.*.qty' => 'required|integer|min:1|max:500',
+            'description' => 'nullable|string|max:4000',
+            'price' => 'required|integer|min:10000|max:100000000',
+            'sale_price' => 'nullable|integer|min:0|lt:price',
+            'stock' => 'required|integer|min:0|max:100000',
+            'image' => 'required|string|max:255',
+            'on_rack' => 'boolean',
+            'is_new' => 'boolean',
+            'active' => 'boolean',
+        ];
+    }
+
+    /**
+     * @return array<string, string>
+     */
+    private function productMessages(): array
+    {
+        return [
+            'name.required' => 'Tên sản phẩm không được để trống.',
+            'category_id.required' => 'Vui lòng chọn danh mục.',
+            'brand_id.required' => 'Vui lòng chọn thương hiệu / nguồn hoa.',
+            'flowers.required_without' => 'Vui lòng chọn ít nhất một loại bông hoặc nhập thành phần hoa chính.',
+            'stems.*.id.exists' => 'Có loại bông không còn tồn tại, vui lòng chọn lại.',
+            'stems.*.id.distinct' => 'Mỗi loại bông chỉ được chọn một lần.',
+            'stems.*.qty.min' => 'Số lượng mỗi loại bông phải từ 1 trở lên.',
+            'price.required' => 'Vui lòng nhập giá bán.',
+            'sale_price.lt' => 'Giá khuyến mãi phải nhỏ hơn giá gốc.',
+            'image.required' => 'Vui lòng chọn hoặc tải lên hình ảnh sản phẩm.',
+        ];
+    }
+
+    /**
+     * Turn submitted rows into the pivot payload for stems()->sync().
+     *
+     * @param  array<int, array{id: int|string, qty: int|string}>  $rows
+     * @return array<int, array{qty: int, sort: int}>
+     */
+    private function normalizeComposition(array $rows): array
+    {
+        $composition = [];
+        foreach (array_values($rows) as $i => $row) {
+            $composition[(int) $row['id']] = ['qty' => (int) $row['qty'], 'sort' => $i];
+        }
+
+        return $composition;
+    }
+
+    /**
+     * Keep the typed summary when given, otherwise describe the composition, e.g. "10 Hồng đỏ Ecuador, 5 Baby trắng".
+     *
+     * @param  array<int, array{qty: int, sort: int}>  $composition
+     */
+    private function flowersText(?string $typed, array $composition): string
+    {
+        if ($typed !== null && trim($typed) !== '') {
+            return trim($typed);
+        }
+
+        $names = Stem::whereIn('id', array_keys($composition))->pluck('name', 'id');
+
+        return Str::limit(
+            collect($composition)->map(fn (array $pivot, int $stemId) => $pivot['qty'].' '.$names[$stemId])->implode(', '),
+            217,
+        );
+    }
+
+    /**
+     * @return list<array{id: int, name: string, image: ?string, price: int, qty: int, subtotal: int}>
+     */
+    private function presentComposition(Bouquet $bouquet): array
+    {
+        return array_map(
+            fn (array $row) => ['image' => CatalogController::img($row['image'], null)] + $row,
+            $bouquet->compositionRows(),
+        );
     }
 
     /**

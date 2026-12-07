@@ -24,9 +24,9 @@ RUN mkdir -p bootstrap/cache database public/uploads \
     && composer install --no-dev --no-interaction --no-progress --prefer-dist --optimize-autoloader \
     && touch /app/database/database.seed.sqlite \
     && APP_ENV=production APP_KEY="base64:$(php -r 'echo base64_encode(random_bytes(32));')" \
-       DB_CONNECTION=sqlite DB_DATABASE=/app/database/database.seed.sqlite \
-       SESSION_DRIVER=array CACHE_STORE=array \
-       php artisan migrate --force --seed \
+    DB_CONNECTION=sqlite DB_DATABASE=/app/database/database.seed.sqlite \
+    SESSION_DRIVER=array CACHE_STORE=array \
+    php artisan migrate --force --seed \
     && sed -i 's/\r$//' /app/docker-entrypoint.sh \
     && chmod +x /app/docker-entrypoint.sh \
     && chmod -R a+rwX bootstrap/cache database public/uploads storage

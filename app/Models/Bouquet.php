@@ -51,6 +51,29 @@ class Bouquet extends Model
         return $this->belongsToMany(Occasion::class)->withPivot('sort');
     }
 
+    /**
+     * Flower stems this product is made of, with the quantity of each.
+     */
+    public function stems(): BelongsToMany
+    {
+        return $this->belongsToMany(Stem::class)->withPivot(['qty', 'sort'])->orderBy('bouquet_stem.sort');
+    }
+
+    /**
+     * @return list<array{id: int, name: string, image: string, price: int, qty: int, subtotal: int}>
+     */
+    public function compositionRows(): array
+    {
+        return $this->stems->map(fn (Stem $stem) => [
+            'id' => $stem->id,
+            'name' => $stem->name,
+            'image' => $stem->image,
+            'price' => $stem->price,
+            'qty' => (int) $stem->pivot->qty,
+            'subtotal' => $stem->price * (int) $stem->pivot->qty,
+        ])->values()->all();
+    }
+
     public function orderItems(): HasMany
     {
         return $this->hasMany(OrderItem::class);

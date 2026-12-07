@@ -121,6 +121,23 @@ export default function ProductDetailPage({ slug, onNavigate, onAddToCart, onOpe
             <h1 className="ec-detail-title">{product.name}</h1>
             <p className="ec-detail-flowers">Thành phần chính: {product.flowers}</p>
 
+            {product.composition?.length > 0 && (
+              <div className="ec-composition">
+                <h3>
+                  Bó hoa gồm {product.composition.reduce((sum, row) => sum + row.qty, 0)} bông
+                </h3>
+                <ul>
+                  {product.composition.map((row) => (
+                    <li key={row.name}>
+                      {row.image && <img src={row.image} alt="" loading="lazy" />}
+                      <span>{row.name}</span>
+                      <b>× {row.qty}</b>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
+
             <div className="ec-detail-pricebox">
               <strong className="ec-detail-price">{formatVND(product.effective_price)}</strong>
               {hasSale && <del className="ec-detail-old">{formatVND(product.price)}</del>}

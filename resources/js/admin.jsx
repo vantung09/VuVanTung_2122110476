@@ -56,8 +56,10 @@ const NAV_GROUPS = [
 ];
 
 function AdminLoginScreen({ onLoggedIn }) {
-  const [email, setEmail] = useState('admin@tungflower.vn');
-  const [password, setPassword] = useState('Admin@123');
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
+  const [remember, setRemember] = useState(true);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
 
@@ -68,7 +70,7 @@ function AdminLoginScreen({ onLoggedIn }) {
     try {
       const res = await apiFetch('/api/admin/login', {
         method: 'POST',
-        body: { email, password, remember: true },
+        body: { email, password, remember },
       });
       onLoggedIn(res.admin);
       window.history.replaceState({}, '', '/admin');
@@ -81,61 +83,74 @@ function AdminLoginScreen({ onLoggedIn }) {
 
   return (
     <div className="adm-login-wrap">
-      <div className="adm-login-card">
-        <div className="adm-login-brand">
+      <aside className="adm-login-visual" aria-hidden="true">
+        <img src="/assets/img/hero-rose-desk.webp" alt="" />
+        <div className="adm-login-visual-copy">
+          <span className="adm-login-mark">TF</span>
+          <p>“Mỗi bó hoa là một lời nhắn được gói ghém cẩn thận.”</p>
           <small>Tùng Flower · Flower Atelier</small>
-          <h1>Quản trị hệ thống</h1>
         </div>
+      </aside>
 
-        <div className="adm-demo-hint">
-          <div>
-            <b>Tài khoản Admin mặc định:</b><br />
-            <code>admin@tungflower.vn</code> / <code>Admin@123</code>
+      <main className="adm-login-panel">
+        <div className="adm-login-card">
+          <div className="adm-login-brand">
+            <small>Khu vực quản trị</small>
+            <h1>Chào mừng trở lại</h1>
+            <p>Đăng nhập để quản lý sản phẩm, đơn hàng và nội dung cửa hàng.</p>
           </div>
-          <button
-            type="button"
-            className="adm-btn adm-btn--outline adm-btn--sm"
-            onClick={() => {
-              setEmail('admin@tungflower.vn');
-              setPassword('Admin@123');
-            }}
-          >
-            Điền nhanh
-          </button>
+
+          {error && <div className="adm-err" role="alert">{error}</div>}
+
+          <form className="adm-form" onSubmit={handleSubmit}>
+            <label className="adm-field">
+              <span>Email quản trị</span>
+              <input
+                type="email"
+                required
+                autoFocus
+                autoComplete="username"
+                placeholder="ban@tungflower.vn"
+                className="adm-input"
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+              />
+            </label>
+            <label className="adm-field">
+              <span>Mật khẩu</span>
+              <div className="adm-pass-wrap">
+                <input
+                  type={showPassword ? 'text' : 'password'}
+                  required
+                  autoComplete="current-password"
+                  placeholder="••••••••"
+                  className="adm-input"
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                />
+                <button
+                  type="button"
+                  className="adm-pass-toggle"
+                  aria-label={showPassword ? 'Ẩn mật khẩu' : 'Hiện mật khẩu'}
+                  aria-pressed={showPassword}
+                  onClick={() => setShowPassword((v) => !v)}
+                >
+                  {showPassword ? 'Ẩn' : 'Hiện'}
+                </button>
+              </div>
+            </label>
+            <label className="adm-check">
+              <input type="checkbox" checked={remember} onChange={(e) => setRemember(e.target.checked)} />
+              <span>Ghi nhớ đăng nhập trên thiết bị này</span>
+            </label>
+            <button type="submit" className="adm-btn adm-btn--gold adm-login-submit" disabled={busy}>
+              {busy ? 'Đang xác thực...' : 'Đăng nhập'}
+            </button>
+          </form>
+
+          <a href="/" className="adm-login-back">← Quay về cửa hàng</a>
         </div>
-
-        {error && <div className="adm-err">{error}</div>}
-
-        <form className="adm-form" onSubmit={handleSubmit}>
-          <label className="adm-field">
-            <span>Email quản trị viên *</span>
-            <input
-              type="email"
-              required
-              className="adm-input"
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-            />
-          </label>
-          <label className="adm-field">
-            <span>Mật khẩu *</span>
-            <input
-              type="password"
-              required
-              className="adm-input"
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-            />
-          </label>
-          <button type="submit" className="adm-btn adm-btn--gold" style={{ width: '100%', padding: '0.72rem' }} disabled={busy}>
-            {busy ? 'Đang xác thực...' : 'Đăng nhập Quản trị'}
-          </button>
-        </form>
-
-        <div style={{ textAlign: 'center', marginTop: '1.1rem', fontSize: '0.82rem' }}>
-          <a href="/" style={{ color: 'var(--adm-muted)' }}>← Quay về cửa hàng Tùng Flower</a>
-        </div>
-      </div>
+      </main>
     </div>
   );
 }
