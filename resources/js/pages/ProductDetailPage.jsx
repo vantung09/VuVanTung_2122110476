@@ -102,7 +102,7 @@ export default function ProductDetailPage({ slug, onNavigate, onAddToCart, onOpe
         <div className="ec-detail-layout">
           <div className="ec-detail-gallery">
             <div className="ec-detail-frame">
-              <img src={product.image} alt={product.name} />
+              <img src={product.image} alt={product.name} decoding="async" />
               {hasSale && <span className="ec-badge ec-badge--sale">Tiết kiệm {discountPct}%</span>}
             </div>
           </div>

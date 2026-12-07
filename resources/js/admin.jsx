@@ -84,7 +84,7 @@ function AdminLoginScreen({ onLoggedIn }) {
   return (
     <div className="adm-login-wrap">
       <aside className="adm-login-visual" aria-hidden="true">
-        <img src="/assets/img/hero-rose-desk.webp" alt="" />
+        <img src="/assets/img/hero-rose-desk.webp" alt="" decoding="async" />
         <div className="adm-login-visual-copy">
           <span className="adm-login-mark">TF</span>
           <p>“Mỗi bó hoa là một lời nhắn được gói ghém cẩn thận.”</p>

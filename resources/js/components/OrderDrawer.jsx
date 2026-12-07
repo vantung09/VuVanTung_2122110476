@@ -192,7 +192,7 @@ const OrderDrawer = forwardRef(function OrderDrawer(
         {draft && (
           <div className="order__item">
             <span className="order__thumb">
-              {draft.image && <img src={draft.image} alt={draft.name || draft.title} />}
+              {draft.image && <img src={draft.image} alt={draft.name || draft.title} loading="lazy" decoding="async" />}
             </span>
             <div>
               <h3 id="odName">{draft.name || draft.title}</h3>

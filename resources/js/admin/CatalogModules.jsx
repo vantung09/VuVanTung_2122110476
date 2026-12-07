@@ -89,7 +89,7 @@ export function ImageUploadField({ label, value, onChange, onToast }) {
           <input type="file" accept="image/*" hidden onChange={handleFile} disabled={uploading} />
         </label>
         {trimmed && isValidFormat && !broken && (
-          <img src={trimmed} alt="" className="adm-thumb" onError={() => setBroken(true)} />
+          <img src={trimmed} alt="" className="adm-thumb" onError={() => setBroken(true)} loading="lazy" decoding="async" />
         )}
       </div>
       {!isValidFormat && <small className="adm-hint adm-hint--error">Link phải bắt đầu bằng https:// (hoặc / với ảnh trong web).</small>}
@@ -213,7 +213,7 @@ export function StemComposer({ stems, rows, onChange }) {
                 onMouseEnter={() => setCursor(i)}
                 onMouseDown={(e) => { e.preventDefault(); pick(s); }}
               >
-                {s.image && <img src={s.image} alt="" />}
+                {s.image && <img src={s.image} alt="" loading="lazy" decoding="async" />}
                 <span className="adm-stem-name">
                   {s.name}
                   {s.filler && <small>Hoa / lá phụ</small>}
@@ -249,7 +249,7 @@ export function StemComposer({ stems, rows, onChange }) {
                   <tr key={stem.id}>
                     <td>
                       <div className="adm-stem-cell">
-                        {stem.image && <img src={stem.image} alt="" />}
+                        {stem.image && <img src={stem.image} alt="" loading="lazy" decoding="async" />}
                         <b>{stem.name}</b>
                       </div>
                     </td>
@@ -320,7 +320,7 @@ export function CompositionList({ composition }) {
             <tr key={r.id}>
               <td>
                 <div className="adm-stem-cell">
-                  {r.image && <img src={r.image} alt="" />}
+                  {r.image && <img src={r.image} alt="" loading="lazy" decoding="async" />}
                   <b>{r.name}</b>
                 </div>
               </td>
@@ -442,7 +442,7 @@ export function DashboardModule({ onJumpModule }) {
               {topProducts.map((p, i) => (
                 <li key={p.id}>
                   <span className="adm-top-rank">{i + 1}</span>
-                  <img src={p.image} alt="" />
+                  <img src={p.image} alt="" loading="lazy" decoding="async" />
                   <div>
                     <b>{p.name}</b>
                     <small>{formatVND(p.price)} · còn {p.stock} bó</small>
@@ -828,7 +828,7 @@ export function CategoriesModule({ onToast }) {
           <tbody>
             {rows.map((r) => (
               <tr key={r.id}>
-                <td>{r.image && <img src={r.image} alt="" className="adm-thumb" />}</td>
+                <td>{r.image && <img src={r.image} alt="" className="adm-thumb" loading="lazy" decoding="async" />}</td>
                 <td><b>{r.name}</b></td>
                 <td><code>{r.slug}</code></td>
                 <td>{r.bouquets_count}</td>
@@ -1227,7 +1227,7 @@ export function ProductsModule({ onToast }) {
           <tbody>
             {rows.map((r) => (
               <tr key={r.id}>
-                <td><img src={r.image_url || r.image} alt="" className="adm-thumb" /></td>
+                <td><img src={r.image_url || r.image} alt="" className="adm-thumb" loading="lazy" decoding="async" /></td>
                 <td>
                   <b>{r.name}</b>
                   <br />
@@ -1292,7 +1292,7 @@ export function ProductsModule({ onToast }) {
           <div className="adm-modal" role="dialog" aria-label={`Thành phần ${viewing.name}`} onClick={(e) => e.stopPropagation()}>
             <div className="adm-card-head">
               <div className="adm-stem-cell">
-                <img src={viewing.image_url || viewing.image} alt="" className="adm-thumb" />
+                <img src={viewing.image_url || viewing.image} alt="" className="adm-thumb" loading="lazy" decoding="async" />
                 <div>
                   <h3 style={{ margin: 0 }}>{viewing.name}</h3>
                   <small style={{ color: 'var(--adm-muted)' }}>Giá bán {formatVND(viewing.sale_price || viewing.price)}</small>

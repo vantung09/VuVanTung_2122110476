@@ -260,7 +260,7 @@ function PostsCrud({ onToast }) {
         <tbody>
           {rows.map((r) => (
             <tr key={r.id}>
-              <td>{r.thumbnail && <img src={r.thumbnail} alt="" className="adm-thumb" />}</td>
+              <td>{r.thumbnail && <img src={r.thumbnail} alt="" className="adm-thumb" loading="lazy" decoding="async" />}</td>
               <td><b>{r.title}</b><br /><small>{r.author}</small></td>
               <td>{r.category?.name || '—'}</td>
               <td>{r.views}</td>
@@ -444,7 +444,7 @@ function BannersCrud({ onToast }) {
         <tbody>
           {rows.map((r) => (
             <tr key={r.id}>
-              <td><img src={r.image} alt="" className="adm-thumb" /></td>
+              <td><img src={r.image} alt="" className="adm-thumb" loading="lazy" decoding="async" /></td>
               <td><b>{r.title}</b><br /><small>{r.subtitle}</small></td>
               <td><code>{r.link_url}</code></td>
               <td><span className={`adm-badge ${r.active ? 'adm-badge--ok' : 'adm-badge--off'}`}>{r.active ? 'Hiển thị' : 'Ẩn'}</span></td>

@@ -269,7 +269,7 @@ const BuilderSection = forwardRef(function BuilderSection(
         <div className={`bq ${wrapped ? 'is-wrapped' : ''}`} id="bq">
           {/* Paper backing cone ONLY appears when wrapped! */}
           {activeWrap?.back_image && (
-            <img className="bq__back" src={activeWrap.back_image} alt="" aria-hidden="true" />
+            <img className="bq__back" src={activeWrap.back_image} alt="" aria-hidden="true" loading="lazy" decoding="async" />
           )}
 
           {/* Crisp crossed green lower stems fanning symmetrically below the tie clasp */}
@@ -327,7 +327,7 @@ const BuilderSection = forwardRef(function BuilderSection(
                     transform: `translate3d(calc(-50% + ${pose.tieShiftX.toFixed(1)}px), 0, 0) rotate(${pose.angleDeg.toFixed(2)}deg) scale(${pose.scale})`,
                   }}
                 >
-                  <img src={entry.stem.image} alt={entry.stem.name} />
+                  <img src={entry.stem.image} alt={entry.stem.name} loading="lazy" decoding="async" />
                 </div>
               );
             })}
@@ -343,7 +343,7 @@ const BuilderSection = forwardRef(function BuilderSection(
           )}
 
           {activeWrap?.front_image && (
-            <img className="bq__front" src={activeWrap.front_image} alt="" aria-hidden="true" />
+            <img className="bq__front" src={activeWrap.front_image} alt="" aria-hidden="true" loading="lazy" decoding="async" />
           )}
         </div>
 

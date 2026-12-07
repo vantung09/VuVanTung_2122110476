@@ -212,7 +212,7 @@ export function BlogDetailPage({ slug, onNavigate }) {
           </p>
 
           <div className="ec-article-cover">
-            <img src={post.thumbnail} alt={post.title} />
+            <img src={post.thumbnail} alt={post.title} loading="lazy" decoding="async" />
           </div>
 
           {post.excerpt && <p className="ec-article-lead">{post.excerpt}</p>}

@@ -287,7 +287,7 @@ export default function CartCheckoutPage({
                   <div className="ec-cart-list">
                     {items.map((it) => (
                       <div key={it.key} className="ec-cart-row">
-                        <img src={it.image} alt={it.name} className="ec-cart-thumb" />
+                        <img src={it.image} alt={it.name} className="ec-cart-thumb" loading="lazy" decoding="async" />
                         <div className="ec-cart-info">
                           {it.slug ? (
                             <a

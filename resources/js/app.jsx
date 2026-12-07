@@ -641,6 +641,7 @@ export default function App() {
                     className="hero__film"
                     src={catalog.hero}
                     alt="Bàn gỗ xưởng hoa Tùng Flower buổi bình minh"
+                    decoding="async"
                   />
                 )}
                 <div className="hero__veil" />

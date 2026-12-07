@@ -305,7 +305,7 @@ export default function RackSection({ rack = [], onOrder, stRef, onJump }) {
                     bodyElsRef.current[i] = el;
                   }}
                 >
-                  <img src={item.image} alt={item.name} draggable={false} />
+                  <img src={item.image} alt={item.name} draggable={false} loading="lazy" decoding="async" />
                 </div>
               </div>
             ))}

@@ -113,7 +113,7 @@ export default function OccasionSection({ occasions = [], onOrder, stRef, onJump
         </div>
 
         <div className="occ__bouquet" data-cursor="view" onClick={() => activeSet && onOrder(activeSet)}>
-          {activeSet && <img key={activeSet.slug} src={activeSet.image} alt={activeSet.name} />}
+          {activeSet && <img key={activeSet.slug} src={activeSet.image} alt={activeSet.name} loading="lazy" decoding="async" />}
         </div>
 
         <div className="occ__sets">
