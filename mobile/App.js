@@ -1,4 +1,4 @@
-import { Text } from 'react-native';
+import { Platform, Text, View } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { DefaultTheme, NavigationContainer } from '@react-navigation/native';
@@ -70,13 +70,26 @@ function Root() {
   );
 }
 
+const webFrame = {
+  flex: 1,
+  width: '100%',
+  maxWidth: 480,
+  alignSelf: 'center',
+  borderLeftWidth: 1,
+  borderRightWidth: 1,
+  borderColor: colors.border,
+};
+
 export default function App() {
   return (
     <SafeAreaProvider>
       <AuthProvider>
         <CartProvider>
           <StatusBar style="dark" />
-          <Root />
+          {/* On web, keep a phone-sized column so the layout matches the native app on wide screens. */}
+          <View style={Platform.OS === 'web' ? webFrame : { flex: 1 }}>
+            <Root />
+          </View>
         </CartProvider>
       </AuthProvider>
     </SafeAreaProvider>
