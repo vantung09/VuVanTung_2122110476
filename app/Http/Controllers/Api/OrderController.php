@@ -12,6 +12,7 @@ use App\Models\Promotion;
 use App\Models\Size;
 use App\Models\Stem;
 use App\Models\Wrap;
+use App\Services\OrderPlacer;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
@@ -35,7 +36,7 @@ class OrderController extends Controller
     /**
      * Checkout from Cart (FUNC-ORDER-01 & FUNC-ORDER-02).
      */
-    public function checkout(Request $request, CartController $cartCtrl): JsonResponse
+    public function checkout(Request $request, OrderPlacer $placer): JsonResponse
     {
         $v = $request->validate([
             'customer_name' => 'required|string|max:100',
@@ -56,148 +57,11 @@ class OrderController extends Controller
             'payment_method.required' => 'Vui lòng chọn phương thức thanh toán.',
         ]);
 
-        $rawCart = $request->session()->get('cart', []);
-        if (empty($rawCart)) {
-            throw ValidationException::withMessages([
-                'cart' => ['Giỏ hàng đang trống. Vui lòng chọn sản phẩm trước khi đặt hàng.'],
-            ]);
-        }
-
-        $deliveryDay = (int) ($v['delivery_day'] ?? 1);
-        $deliveryDate = Carbon::today(config('app.timezone'))->addDays($deliveryDay);
-        $deliverySlot = $v['delivery_slot'] ?? '10:00 – 12:00';
-
-        $order = DB::transaction(function () use ($rawCart, $v, $deliveryDate, $deliverySlot) {
-            $subtotal = 0;
-            $preparedItems = [];
-
-            foreach ($rawCart as $entry) {
-                $qty = max(1, (int) ($entry['quantity'] ?? 1));
-                if (($entry['type'] ?? 'bouquet') === 'bouquet') {
-                    /** @var Bouquet|null $bq */
-                    $bq = Bouquet::lockForUpdate()->find($entry['bouquet_id']);
-                    if (! $bq || ! $bq->active) {
-                        throw ValidationException::withMessages([
-                            'cart' => ['Một sản phẩm trong giỏ đã ngừng kinh doanh.'],
-                        ]);
-                    }
-                    if ($bq->stock < $qty) {
-                        throw ValidationException::withMessages([
-                            'cart' => ['Sản phẩm "'.$bq->name.'" chỉ còn '.$bq->stock.' bó trong kho.'],
-                        ]);
-                    }
-
-                    $unitPrice = $bq->effectivePrice();
-                    $lineTotal = $unitPrice * $qty;
-                    $subtotal += $lineTotal;
-
-                    $bq->decrement('stock', $qty);
-                    $bq->increment('sold_count', $qty);
-
-                    $preparedItems[] = [
-                        'bouquet_id' => $bq->id,
-                        'slug' => $bq->slug,
-                        'name' => $bq->name,
-                        'image' => $bq->image,
-                        'unit_price' => $unitPrice,
-                        'qty' => $qty,
-                        'price' => $lineTotal,
-                        'meta' => null,
-                    ];
-                } else {
-                    $unitPrice = (int) $entry['unit_price'];
-                    $lineTotal = $unitPrice * $qty;
-                    $subtotal += $lineTotal;
-                    $preparedItems[] = [
-                        'bouquet_id' => null,
-                        'slug' => 'custom',
-                        'name' => $entry['name'],
-                        'image' => $entry['image'] ?? '/assets/img/b01-rose-peony.webp',
-                        'unit_price' => $unitPrice,
-                        'qty' => $qty,
-                        'price' => $lineTotal,
-                        'meta' => $entry['meta'] ?? null,
-                    ];
-                }
-            }
-
-            $discount = 0;
-            $promo = null;
-            if (! empty($v['promo_code'])) {
-                $promo = Promotion::lockForUpdate()->where('code', strtoupper(trim($v['promo_code'])))->first();
-                if (! $promo) {
-                    throw ValidationException::withMessages([
-                        'promo_code' => ['Mã khuyến mãi không tồn tại.'],
-                    ]);
-                }
-                if ($err = $promo->validateForAmount($subtotal)) {
-                    throw ValidationException::withMessages([
-                        'promo_code' => [$err],
-                    ]);
-                }
-                $discount = $promo->computeDiscount($subtotal);
-                $promo->increment('used_count');
-            }
-
-            $finalTotal = max(0, $subtotal - $discount);
-            $firstTitle = count($preparedItems) === 1
-                ? $preparedItems[0]['name']
-                : $preparedItems[0]['name'].' (+'.(count($preparedItems) - 1).' mẫu khác)';
-
-            $created = Order::create([
-                'user_id' => Auth::id(),
-                'code' => 'TF'.strtoupper(Str::random(6)),
-                'type' => 'cart',
-                'title' => $firstTitle,
-                'items' => collect($preparedItems)->map(fn ($it) => [
-                    'slug' => $it['slug'],
-                    'name' => $it['name'],
-                    'qty' => $it['qty'],
-                    'unit_price' => $it['unit_price'],
-                    'price' => $it['price'],
-                ])->all(),
-                'addons' => [],
-                'size' => null,
-                'delivery_date' => $deliveryDate,
-                'delivery_slot' => $deliverySlot,
-                'card_message' => $v['card_message'] ?? null,
-                'customer_name' => $v['customer_name'],
-                'customer_phone' => $v['customer_phone'],
-                'customer_email' => $v['customer_email'] ?? Auth::user()?->email,
-                'address' => $v['address'],
-                'payment_method' => $v['payment_method'],
-                'subtotal' => $subtotal,
-                'discount_amount' => $discount,
-                'promotion_id' => $promo?->id,
-                'promo_code' => $promo?->code,
-                'total' => $finalTotal,
-                'status' => 'pending',
-                'note' => $v['note'] ?? null,
-            ]);
-
-            foreach ($preparedItems as $it) {
-                OrderItem::create([
-                    'order_id' => $created->id,
-                    'bouquet_id' => $it['bouquet_id'],
-                    'product_name' => $it['name'],
-                    'product_image' => $it['image'],
-                    'unit_price' => $it['unit_price'],
-                    'quantity' => $it['qty'],
-                    'line_total' => $it['price'],
-                    'meta' => $it['meta'],
-                ]);
-            }
-
-            OrderStatusHistory::create([
-                'order_id' => $created->id,
-                'from_status' => null,
-                'to_status' => 'pending',
-                'note' => 'Khách hàng tạo đơn đặt hoa mới.',
-                'changed_by' => Auth::id(),
-            ]);
-
-            return $created;
-        });
+        $order = $placer->place(
+            array_values($request->session()->get('cart', [])),
+            $v,
+            Auth::user(),
+        );
 
         $request->session()->forget('cart');
         Cache::forget(CatalogController::CACHE_KEY);
@@ -425,7 +289,7 @@ class OrderController extends Controller
     /**
      * Member Self-Cancel when status is 'pending' / 'Chờ xác nhận' (FUNC-ORDER-05).
      */
-    public function cancelMyOrder(Request $request, string $code): JsonResponse
+    public function cancelMyOrder(Request $request, string $code, OrderPlacer $placer): JsonResponse
     {
         $v = $request->validate([
             'reason' => 'nullable|string|max:240',
@@ -446,33 +310,7 @@ class OrderController extends Controller
             ], 422);
         }
 
-        DB::transaction(function () use ($order, $v) {
-            $oldStatus = $order->status;
-            $reason = trim((string) ($v['reason'] ?? '')) ?: 'Thành viên tự hủy đơn khi chờ xác nhận.';
-
-            foreach ($order->orderItems as $item) {
-                if ($item->bouquet_id) {
-                    Bouquet::where('id', $item->bouquet_id)->increment('stock', $item->quantity);
-                }
-            }
-
-            if ($order->promotion_id) {
-                Promotion::where('id', $order->promotion_id)->where('used_count', '>', 0)->decrement('used_count');
-            }
-
-            $order->update([
-                'status' => 'cancelled',
-                'cancel_reason' => $reason,
-            ]);
-
-            OrderStatusHistory::create([
-                'order_id' => $order->id,
-                'from_status' => $oldStatus,
-                'to_status' => 'cancelled',
-                'note' => $reason,
-                'changed_by' => Auth::id(),
-            ]);
-        });
+        $placer->cancel($order, $v['reason'] ?? null, Auth::user());
 
         Cache::forget(CatalogController::CACHE_KEY);
 

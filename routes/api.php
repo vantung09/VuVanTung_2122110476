@@ -9,6 +9,10 @@ use App\Http\Controllers\Api\CatalogController;
 use App\Http\Controllers\Api\MemberAuthController;
 use App\Http\Controllers\Api\OrderController;
 use App\Http\Controllers\Api\StorefrontController;
+use App\Http\Controllers\Api\V1\AuthController as V1AuthController;
+use App\Http\Controllers\Api\V1\CatalogController as V1CatalogController;
+use App\Http\Controllers\Api\V1\OrderController as V1OrderController;
+use App\Http\Middleware\EnsureActiveToken;
 use App\Http\Middleware\PublicCache;
 use Illuminate\Cookie\Middleware\AddQueuedCookiesToResponse;
 use Illuminate\Cookie\Middleware\EncryptCookies;
@@ -140,3 +144,33 @@ Route::prefix('admin')->middleware('admin')->group(function () {
     Route::get('/stock-movements', [AdminOperationsController::class, 'stockMovements']);
     Route::post('/stock-movements', [AdminOperationsController::class, 'storeStockMovement']);
 });
+
+// ==================== MOBILE REST API v1 (stateless, Bearer token) ====================
+// Used by the React Native app in /mobile. No session or cookies: members authenticate with
+// a Sanctum personal access token, and the cart lives on the device until checkout.
+Route::prefix('v1')
+    ->withoutMiddleware([EncryptCookies::class, AddQueuedCookiesToResponse::class, StartSession::class])
+    ->middleware('throttle:api-v1')
+    ->group(function () {
+        Route::get('/categories', [V1CatalogController::class, 'categories']);
+        Route::get('/products', [V1CatalogController::class, 'products']);
+        Route::get('/products/{id}', [V1CatalogController::class, 'product'])->whereNumber('id');
+        Route::get('/posts', [V1CatalogController::class, 'posts']);
+        Route::get('/posts/{slug}', [V1CatalogController::class, 'post']);
+
+        Route::post('/auth/register', [V1AuthController::class, 'register'])->middleware('throttle:api-v1-auth');
+        Route::post('/auth/login', [V1AuthController::class, 'login'])->middleware('throttle:api-v1-auth');
+
+        Route::post('/promotions/check', [V1OrderController::class, 'checkPromotion']);
+        Route::post('/orders', [V1OrderController::class, 'store']);
+
+        Route::middleware(['auth:sanctum', EnsureActiveToken::class])->group(function () {
+            Route::get('/auth/me', [V1AuthController::class, 'me']);
+            Route::post('/auth/logout', [V1AuthController::class, 'logout']);
+            Route::put('/me', [V1AuthController::class, 'updateProfile']);
+
+            Route::get('/orders', [V1OrderController::class, 'index']);
+            Route::get('/orders/{code}', [V1OrderController::class, 'show']);
+            Route::post('/orders/{code}/cancel', [V1OrderController::class, 'cancel']);
+        });
+    });
