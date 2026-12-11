@@ -19,55 +19,7 @@ class StorefrontController extends Controller
     {
         $query = Bouquet::with(['category', 'brand'])->where('active', true);
 
-        if ($cat = trim((string) $request->query('category', ''))) {
-            $query->whereHas('category', function ($q) use ($cat) {
-                $q->where('active', true)->where(
-                    is_numeric($cat) ? 'id' : 'slug',
-                    $cat
-                );
-            });
-        }
-
-        if ($brand = trim((string) $request->query('brand', ''))) {
-            $query->whereHas('brand', function ($q) use ($brand) {
-                $q->where('active', true)->where(
-                    is_numeric($brand) ? 'id' : 'slug',
-                    $brand
-                );
-            });
-        }
-
-        if ($keyword = trim((string) $request->query('q', ''))) {
-            $query->where(function ($q) use ($keyword) {
-                $q->whereLike('name', "%{$keyword}%")
-                    ->orWhereLike('flowers', "%{$keyword}%")
-                    ->orWhereLike('description', "%{$keyword}%")
-                    ->orWhereLike('sku', "%{$keyword}%");
-            });
-        }
-
-        if ($request->filled('min_price')) {
-            $min = max(0, (int) $request->query('min_price'));
-            $query->whereRaw('COALESCE(NULLIF(sale_price, 0), price) >= ?', [$min]);
-        }
-
-        if ($request->filled('max_price')) {
-            $max = max(0, (int) $request->query('max_price'));
-            if ($max > 0) {
-                $query->whereRaw('COALESCE(NULLIF(sale_price, 0), price) <= ?', [$max]);
-            }
-        }
-
-        $sort = (string) $request->query('sort', 'newest');
-        if ($sort === 'price_asc') {
-            $query->orderByRaw('COALESCE(NULLIF(sale_price, 0), price) ASC');
-        } elseif ($sort === 'price_desc') {
-            $query->orderByRaw('COALESCE(NULLIF(sale_price, 0), price) DESC');
-        } elseif ($sort === 'bestseller') {
-            $query->orderByDesc('sold_count')->orderByDesc('id');
-        } else {
-            $query->orderByDesc('id');
-        }
+        $query->storefrontFilter($request->query());
 
         $perPage = min(24, max(4, (int) $request->query('per_page', 9)));
         $paginator = $query->paginate($perPage);

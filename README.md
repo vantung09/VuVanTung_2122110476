@@ -58,3 +58,8 @@ SHOP_ADDRESS="Phố Phan Đình Phùng, Ba Đình, Hà Nội"
 SHOP_PHONE=0900000000
 SHOP_ZALO=0900000000
 ```
+
+## REST API v1 & ứng dụng di động
+
+- **REST API v1** (`/api/v1`, xác thực Bearer token bằng Laravel Sanctum): xem [`docs/API_V1.md`](docs/API_V1.md).
+- **App React Native (Expo)** gọi API này để hiển thị sản phẩm, đặt hàng và theo dõi đơn: xem [`mobile/README.md`](mobile/README.md).
