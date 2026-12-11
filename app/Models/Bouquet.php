@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
@@ -34,6 +35,50 @@ class Bouquet extends Model
         }
 
         return $this->price;
+    }
+
+    /**
+     * Storefront search, filters and sort: category / brand (id or slug), q, min_price, max_price,
+     * sort = newest | price_asc | price_desc | bestseller.
+     *
+     * @param  Builder<Bouquet>  $query
+     * @param  array<string, mixed>  $params
+     */
+    public function scopeStorefrontFilter(Builder $query, array $params): void
+    {
+        $price = 'COALESCE(NULLIF(sale_price, 0), price)';
+
+        if ($cat = trim((string) ($params['category'] ?? ''))) {
+            $query->whereHas('category', fn ($q) => $q->where('active', true)->where(is_numeric($cat) ? 'id' : 'slug', $cat));
+        }
+
+        if ($brand = trim((string) ($params['brand'] ?? ''))) {
+            $query->whereHas('brand', fn ($q) => $q->where('active', true)->where(is_numeric($brand) ? 'id' : 'slug', $brand));
+        }
+
+        if ($keyword = trim((string) ($params['q'] ?? ''))) {
+            $query->where(function ($q) use ($keyword) {
+                $q->whereLike('name', "%{$keyword}%")
+                    ->orWhereLike('flowers', "%{$keyword}%")
+                    ->orWhereLike('description', "%{$keyword}%")
+                    ->orWhereLike('sku', "%{$keyword}%");
+            });
+        }
+
+        if (($params['min_price'] ?? '') !== '') {
+            $query->whereRaw("{$price} >= ?", [max(0, (int) $params['min_price'])]);
+        }
+
+        if (($params['max_price'] ?? '') !== '' && ($max = max(0, (int) $params['max_price'])) > 0) {
+            $query->whereRaw("{$price} <= ?", [$max]);
+        }
+
+        match ((string) ($params['sort'] ?? 'newest')) {
+            'price_asc' => $query->orderByRaw("{$price} ASC"),
+            'price_desc' => $query->orderByRaw("{$price} DESC"),
+            'bestseller' => $query->orderByDesc('sold_count')->orderByDesc('id'),
+            default => $query->orderByDesc('id'),
+        };
     }
 
     public function category(): BelongsTo
