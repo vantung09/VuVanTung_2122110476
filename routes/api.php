@@ -150,7 +150,7 @@ Route::prefix('admin')->middleware('admin')->group(function () {
 // a Sanctum personal access token, and the cart lives on the device until checkout.
 Route::prefix('v1')
     ->withoutMiddleware([EncryptCookies::class, AddQueuedCookiesToResponse::class, StartSession::class])
-    ->middleware('throttle:120,1')
+    ->middleware('throttle:api-v1')
     ->group(function () {
         Route::get('/categories', [V1CatalogController::class, 'categories']);
         Route::get('/products', [V1CatalogController::class, 'products']);
@@ -158,8 +158,8 @@ Route::prefix('v1')
         Route::get('/posts', [V1CatalogController::class, 'posts']);
         Route::get('/posts/{slug}', [V1CatalogController::class, 'post']);
 
-        Route::post('/auth/register', [V1AuthController::class, 'register'])->middleware('throttle:10,1');
-        Route::post('/auth/login', [V1AuthController::class, 'login'])->middleware('throttle:10,1');
+        Route::post('/auth/register', [V1AuthController::class, 'register'])->middleware('throttle:api-v1-auth');
+        Route::post('/auth/login', [V1AuthController::class, 'login'])->middleware('throttle:api-v1-auth');
 
         Route::post('/promotions/check', [V1OrderController::class, 'checkPromotion']);
         Route::post('/orders', [V1OrderController::class, 'store']);

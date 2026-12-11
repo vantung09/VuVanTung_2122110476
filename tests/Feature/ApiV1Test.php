@@ -106,6 +106,21 @@ class ApiV1Test extends TestCase
         $this->assertDatabaseCount('personal_access_tokens', 1); // only the register token is left
     }
 
+    public function test_login_is_not_blocked_by_other_api_calls_but_has_its_own_limit(): void
+    {
+        for ($i = 0; $i < 15; $i++) {
+            $this->getJson('/api/v1/categories')->assertOk();
+        }
+
+        $credentials = ['email' => 'khachhang@tungflower.vn', 'password' => 'Member@123'];
+        $this->postJson('/api/v1/auth/login', $credentials)->assertOk();
+
+        for ($i = 0; $i < 9; $i++) {
+            $this->postJson('/api/v1/auth/login', $credentials);
+        }
+        $this->postJson('/api/v1/auth/login', $credentials)->assertTooManyRequests();
+    }
+
     public function test_locked_account_cannot_log_in_or_use_its_token(): void
     {
         $user = User::where('email', 'khachhang@tungflower.vn')->firstOrFail();
