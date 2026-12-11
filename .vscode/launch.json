@@ -1,0 +1,22 @@
+{
+  // F5: chạy backend + app web rồi mở trình duyệt có gỡ lỗi (đặt breakpoint trong mobile/src).
+  "version": "0.2.0",
+  "configurations": [
+    {
+      "name": "Mở app web (Chrome)",
+      "type": "chrome",
+      "request": "launch",
+      "url": "http://localhost:8081",
+      "webRoot": "${workspaceFolder}/mobile",
+      "preLaunchTask": "▶ Chạy app (web)"
+    },
+    {
+      "name": "Mở app web (Edge)",
+      "type": "msedge",
+      "request": "launch",
+      "url": "http://localhost:8081",
+      "webRoot": "${workspaceFolder}/mobile",
+      "preLaunchTask": "▶ Chạy app (web)"
+    }
+  ]
+}

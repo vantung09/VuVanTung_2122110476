@@ -1,0 +1,119 @@
+{
+  // Chạy app Tùng Flower trên web: Terminal › Run Build Task (Ctrl+Shift+B) hoặc F5.
+  // Lần đầu: Terminal › Run Task › "Cài đặt lần đầu".
+  "version": "2.0.0",
+  "tasks": [
+    {
+      "label": "Cài đặt lần đầu",
+      "dependsOn": [
+        "setup: composer install",
+        "setup: tạo .env và database",
+        "setup: app key",
+        "setup: migrate + seed",
+        "setup: npm install (mobile)"
+      ],
+      "dependsOrder": "sequence",
+      "problemMatcher": []
+    },
+    {
+      "label": "setup: composer install",
+      "type": "shell",
+      "command": "composer install --no-interaction",
+      "options": { "cwd": "${workspaceFolder}" },
+      "problemMatcher": [],
+      "hide": true
+    },
+    {
+      "label": "setup: tạo .env và database",
+      "type": "process",
+      "command": "php",
+      "args": [
+        "-r",
+        "file_exists('.env') || copy('.env.example', '.env'); file_exists('database/database.sqlite') || touch('database/database.sqlite');"
+      ],
+      "options": { "cwd": "${workspaceFolder}" },
+      "problemMatcher": [],
+      "hide": true
+    },
+    {
+      "label": "setup: app key",
+      "type": "process",
+      "command": "php",
+      "args": ["artisan", "key:generate"],
+      "options": { "cwd": "${workspaceFolder}" },
+      "problemMatcher": [],
+      "hide": true
+    },
+    {
+      "label": "setup: migrate + seed",
+      "type": "process",
+      "command": "php",
+      "args": ["artisan", "migrate", "--seed", "--force"],
+      "options": { "cwd": "${workspaceFolder}" },
+      "problemMatcher": [],
+      "hide": true
+    },
+    {
+      "label": "setup: npm install (mobile)",
+      "type": "shell",
+      "command": "npm install",
+      "options": { "cwd": "${workspaceFolder}/mobile" },
+      "problemMatcher": [],
+      "hide": true
+    },
+    {
+      "label": "Backend: Laravel API",
+      "type": "shell",
+      "command": "php artisan serve --host=0.0.0.0 --port=8000",
+      "options": { "cwd": "${workspaceFolder}" },
+      "isBackground": true,
+      "problemMatcher": {
+        "owner": "laravel",
+        "pattern": { "regexp": "^__never_matches__$" },
+        "background": {
+          "activesBegin": true,
+          "beginsPattern": "Starting Laravel|INFO",
+          "endsPattern": "Server running on"
+        }
+      },
+      "presentation": { "group": "app", "reveal": "always", "panel": "dedicated" }
+    },
+    {
+      "label": "App: Expo web",
+      "type": "shell",
+      "command": "npx expo start --web --port 8081",
+      "options": {
+        "cwd": "${workspaceFolder}/mobile",
+        "env": {
+          "EXPO_PUBLIC_API_URL": "http://localhost:8000/api/v1",
+          "BROWSER": "none"
+        }
+      },
+      "isBackground": true,
+      "problemMatcher": {
+        "owner": "expo",
+        "pattern": { "regexp": "^__never_matches__$" },
+        "background": {
+          "activesBegin": true,
+          "beginsPattern": "Starting project",
+          "endsPattern": "Waiting on http|Web is waiting on|Logs for your project"
+        }
+      },
+      "presentation": { "group": "app", "reveal": "always", "panel": "dedicated" }
+    },
+    {
+      "label": "▶ Chạy app (web)",
+      "dependsOn": ["Backend: Laravel API", "App: Expo web"],
+      "dependsOrder": "parallel",
+      "problemMatcher": [],
+      "group": { "kind": "build", "isDefault": true }
+    },
+    {
+      "label": "Seed lại dữ liệu mẫu",
+      "type": "shell",
+      "command": "php artisan migrate:fresh --seed --force",
+      "options": { "cwd": "${workspaceFolder}" },
+      "problemMatcher": []
+    }
+  ]
+}

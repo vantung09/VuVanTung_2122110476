@@ -63,3 +63,4 @@ SHOP_ZALO=0900000000
 
 - **REST API v1** (`/api/v1`, xác thực Bearer token bằng Laravel Sanctum): xem [`docs/API_V1.md`](docs/API_V1.md).
 - **App React Native (Expo)** gọi API này để hiển thị sản phẩm, đặt hàng và theo dõi đơn: xem [`mobile/README.md`](mobile/README.md).
+- **Chạy app trên web trong VS Code:** lần đầu chạy task *Cài đặt lần đầu*, sau đó nhấn `Ctrl+Shift+B`, rồi mở `http://localhost:8081` bằng `Simple Browser: Show` (chi tiết trong [`mobile/README.md`](mobile/README.md#chạy-trên-web-trong-vs-code-nhanh-nhất)).
