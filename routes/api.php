@@ -9,6 +9,8 @@ use App\Http\Controllers\Api\CatalogController;
 use App\Http\Controllers\Api\MemberAuthController;
 use App\Http\Controllers\Api\OrderController;
 use App\Http\Controllers\Api\StorefrontController;
+use App\Http\Controllers\Api\V1\Admin\AuthController as V1AdminAuthController;
+use App\Http\Controllers\Api\V1\Admin\OrderController as V1AdminOrderController;
 use App\Http\Controllers\Api\V1\AuthController as V1AuthController;
 use App\Http\Controllers\Api\V1\BrandController as V1BrandController;
 use App\Http\Controllers\Api\V1\CategoryController as V1CategoryController;
@@ -166,11 +168,31 @@ Route::prefix('v1')
         Route::get('products/slug/{product:slug}', [V1ProductController::class, 'show'])->name('v1.products.show-by-slug');
         Route::apiResource('products', V1ProductController::class)->only(['index', 'show'])->names('v1.products');
 
-        // Thêm, sửa, xóa: cần token của tài khoản admin.
-        Route::middleware(['auth:sanctum', EnsureActiveToken::class, 'role:admin'])->group(function () {
+        // ----- Quản trị (token 'admin-token' của tài khoản admin, editor hoặc sale) -----
+        // (1) login nằm NGOÀI nhóm middleware: chưa đăng nhập thì chưa có token.
+        Route::post('/admin/login', [V1AdminAuthController::class, 'login'])->middleware('throttle:api-v1-auth');
+
+        // (2) Hai lớp nhóm lồng nhau: middleware lo quyền, prefix('admin') lo đường dẫn.
+        // API quản trị mới chỉ cần đặt vào nhóm này là tự động được bảo vệ.
+        Route::middleware(['auth:sanctum', EnsureActiveToken::class, 'role:admin,editor,sale'])->group(function () {
+            // Thêm, sửa, xóa 3 bảng: categories, brands, products.
             Route::apiResource('categories', V1CategoryController::class)->only(['store', 'update', 'destroy'])->names('v1.categories');
             Route::apiResource('brands', V1BrandController::class)->only(['store', 'update', 'destroy'])->names('v1.brands');
             Route::apiResource('products', V1ProductController::class)->only(['store', 'update', 'destroy'])->names('v1.products');
+
+            Route::prefix('admin')->group(function () {
+                // Tài khoản quản trị: logout, me, register nằm TRONG nhóm cần token.
+                Route::post('/logout', [V1AdminAuthController::class, 'logout']);
+                Route::get('/me', [V1AdminAuthController::class, 'me']);
+                Route::post('/register', [V1AdminAuthController::class, 'register']);
+
+                // Đơn hàng
+                Route::get('/orders', [V1AdminOrderController::class, 'index']);
+                Route::get('/orders/{order}', [V1AdminOrderController::class, 'show']);
+                Route::patch('/orders/{order}/status', [V1AdminOrderController::class, 'updateStatus']);
+                Route::patch('/orders/{order}/cancel', [V1AdminOrderController::class, 'cancel']);
+                Route::get('/orders/{order}/invoice', [V1AdminOrderController::class, 'invoice']);
+            });
         });
 
         Route::get('/posts', [V1PostController::class, 'index']);
@@ -180,15 +202,21 @@ Route::prefix('v1')
         Route::post('/auth/login', [V1AuthController::class, 'login'])->middleware('throttle:api-v1-auth');
 
         Route::post('/promotions/check', [V1OrderController::class, 'checkPromotion']);
-        Route::post('/orders', [V1OrderController::class, 'store']);
+        Route::post('/orders', [V1OrderController::class, 'store'])->middleware('throttle:api-v1-orders');
+        // Khách tra cứu đơn: khai báo TRƯỚC /orders/{code}, nếu không Laravel hiểu "lookup" là một mã đơn.
+        Route::get('/orders/lookup', [V1OrderController::class, 'lookup']);
 
         Route::middleware(['auth:sanctum', EnsureActiveToken::class])->group(function () {
             Route::get('/auth/me', [V1AuthController::class, 'me']);
             Route::post('/auth/logout', [V1AuthController::class, 'logout']);
             Route::put('/me', [V1AuthController::class, 'updateProfile']);
 
-            Route::get('/orders', [V1OrderController::class, 'index']);
-            Route::get('/orders/{code}', [V1OrderController::class, 'show']);
-            Route::post('/orders/{code}/cancel', [V1OrderController::class, 'cancel']);
+            // Đơn hàng của thành viên: token quản trị gọi vào đây nhận 403.
+            Route::middleware('role:member')->group(function () {
+                Route::get('/orders', [V1OrderController::class, 'index']);
+                Route::get('/orders/{code}', [V1OrderController::class, 'show']);
+                Route::match(['post', 'patch'], '/orders/{code}/cancel', [V1OrderController::class, 'cancel']);
+                Route::get('/orders/{code}/invoice', [V1OrderController::class, 'invoice']);
+            });
         });
     });

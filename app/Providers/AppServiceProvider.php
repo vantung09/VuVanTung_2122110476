@@ -27,6 +27,8 @@ class AppServiceProvider extends ServiceProvider
         // so stacking two of them on one route makes every API call count against the stricter limit.
         RateLimiter::for('api-v1', fn (Request $request) => Limit::perMinute(120)->by($request->ip()));
         RateLimiter::for('api-v1-auth', fn (Request $request) => Limit::perMinute(10)->by($request->ip()));
+        // Mỗi IP đặt tối đa 10 đơn/phút: chặn công cụ đặt đơn ảo làm hết tồn kho.
+        RateLimiter::for('api-v1-orders', fn (Request $request) => Limit::perMinute(10)->by($request->ip()));
 
         if (
             $this->app->environment('production')
