@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Api\V1;
 
 use App\Http\Controllers\Api\CatalogController as WebCatalogController;
 use App\Http\Controllers\Controller;
+use App\Http\Requests\Api\V1\CheckoutRequest;
 use App\Http\Resources\V1\OrderResource;
 use App\Models\Order;
 use App\Models\Promotion;
@@ -11,6 +12,7 @@ use App\Services\OrderPlacer;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
+use Illuminate\Http\Response;
 use Illuminate\Support\Facades\Cache;
 
 class OrderController extends Controller
@@ -46,29 +48,10 @@ class OrderController extends Controller
      * Create an order from the cart kept on the device. Works for guests and for signed-in members
      * (send the Bearer token to link the order to the account).
      */
-    public function store(Request $request, OrderPlacer $placer): JsonResponse
+    public function store(CheckoutRequest $request, OrderPlacer $placer): JsonResponse
     {
-        $v = $request->validate([
-            'items' => 'required|array|min:1|max:30',
-            'items.*.product_id' => 'required|integer|distinct',
-            'items.*.quantity' => 'required|integer|min:1|max:50',
-            'customer_name' => 'required|string|max:100',
-            'customer_phone' => ['required', 'string', 'regex:/^(\+?84|0)[0-9]{9,10}$/'],
-            'customer_email' => 'nullable|email|max:120',
-            'address' => 'required|string|max:240',
-            'payment_method' => 'required|in:cod,bank_transfer,momo,vnpay',
-            'delivery_day' => 'nullable|integer|min:0|max:14',
-            'delivery_slot' => 'nullable|string|max:32',
-            'card_message' => 'nullable|string|max:200',
-            'note' => 'nullable|string|max:500',
-            'promo_code' => 'nullable|string|max:40',
-        ], [
-            'items.required' => 'Giỏ hàng đang trống.',
-            'customer_name.required' => 'Vui lòng nhập họ tên người nhận.',
-            'customer_phone.required' => 'Vui lòng nhập số điện thoại người nhận.',
-            'customer_phone.regex' => 'Số điện thoại chưa đúng định dạng Việt Nam.',
-            'address.required' => 'Vui lòng nhập địa chỉ giao hoa.',
-        ]);
+        // Dữ liệu đã được CheckoutRequest kiểm tra trước khi vào hàm; sai -> 422.
+        $v = $request->validated();
 
         $entries = array_map(fn (array $it) => [
             'type' => 'bouquet',
@@ -110,7 +93,7 @@ class OrderController extends Controller
         return response()->json(['data' => new OrderResource($order)]);
     }
 
-    public function cancel(Request $request, string $code, OrderPlacer $placer): JsonResponse
+    public function cancel(Request $request, string $code): JsonResponse
     {
         $v = $request->validate(['reason' => 'nullable|string|max:240']);
 
@@ -118,17 +101,59 @@ class OrderController extends Controller
         if (! $order) {
             return response()->json(['message' => 'Không tìm thấy đơn hàng.'], 404);
         }
-        if (! in_array($order->status, ['pending', 'new'], true)) {
+        // Thành viên chỉ tự hủy được đơn "Chờ xác nhận".
+        if ($order->currentStatus() !== 'pending') {
             return response()->json(['message' => 'Chỉ có thể hủy đơn khi đơn hàng đang ở trạng thái "Chờ xác nhận".'], 422);
         }
 
-        $placer->cancel($order, $v['reason'] ?? null, $request->user());
+        // changeStatus(cancelled) tự hoàn kho và hoàn lượt dùng mã; changed_by = null vì khách tự hủy.
+        $reason = trim((string) ($v['reason'] ?? ''));
+        $order->changeStatus('cancelled', $reason !== '' ? 'Khách hủy đơn: '.$reason : 'Khách hủy đơn khi chờ xác nhận.');
         Cache::forget(WebCatalogController::CACHE_KEY);
 
         return response()->json([
             'message' => 'Đã hủy đơn hàng '.$order->code.'.',
             'data' => new OrderResource($order->fresh(['orderItems', 'histories'])),
         ]);
+    }
+
+    /**
+     * Khách (không cần đăng nhập) tra cứu đơn: phải đúng cả mã đơn và số điện thoại.
+     * Biết mã đơn thôi chưa đủ để xem địa chỉ, số điện thoại của người khác.
+     */
+    public function lookup(Request $request): JsonResponse
+    {
+        $v = $request->validate([
+            'order_code' => 'required|string|max:24',
+            'phone' => 'required|string|max:20',
+        ], [
+            'order_code.required' => 'Vui lòng nhập mã đơn hàng.',
+            'phone.required' => 'Vui lòng nhập số điện thoại đặt hàng.',
+        ]);
+
+        $order = Order::with(['orderItems', 'histories'])
+            ->where('code', strtoupper(trim($v['order_code'])))
+            ->where('customer_phone', trim($v['phone']))
+            ->first();
+
+        if (! $order) {
+            return response()->json(['message' => 'Không tìm thấy đơn hàng khớp mã đơn và số điện thoại.'], 404);
+        }
+
+        return response()->json(['data' => new OrderResource($order)]);
+    }
+
+    /**
+     * Tải hóa đơn PDF của đơn hàng thuộc tài khoản đang đăng nhập.
+     */
+    public function invoice(Request $request, string $code): Response|JsonResponse
+    {
+        $order = $this->findMine($request, $code);
+        if (! $order) {
+            return response()->json(['message' => 'Không tìm thấy đơn hàng trong tài khoản của bạn.'], 404);
+        }
+
+        return $order->invoicePdf();
     }
 
     private function findMine(Request $request, string $code): ?Order

@@ -28,7 +28,7 @@ API REST không trạng thái (stateless) cho ứng dụng di động React Nati
 | GET | `/categories`, `/categories/{id}`, `/categories/slug/{slug}` | | Danh mục (xem mục CRUD bên dưới) |
 | GET | `/brands`, `/brands/{id}`, `/brands/slug/{slug}` | | Thương hiệu / nguồn hoa |
 | GET | `/products`, `/products/{id}`, `/products/slug/{slug}` | | Sản phẩm; chi tiết kèm `related` |
-| POST / PUT / PATCH / DELETE | `/categories`, `/brands`, `/products` | 🔒 admin | Thêm / sửa / xóa (xem mục CRUD) |
+| POST / PUT / PATCH / DELETE | `/categories`, `/brands`, `/products` | 🔒 quản trị | Thêm / sửa / xóa (xem mục CRUD) |
 | GET | `/posts` | | Danh sách bài viết (`?q=`, `?page=`) |
 | GET | `/posts/{slug}` | | Chi tiết bài viết (có `content`) |
 | POST | `/auth/register` | | Đăng ký, trả về token |
@@ -37,10 +37,24 @@ API REST không trạng thái (stateless) cho ứng dụng di động React Nati
 | POST | `/auth/logout` | 🔒 | Thu hồi token hiện tại |
 | PUT | `/me` | 🔒 | Cập nhật hồ sơ (và đổi mật khẩu) |
 | POST | `/promotions/check` | | Kiểm tra mã khuyến mãi |
-| POST | `/orders` | tùy chọn | Đặt hàng (khách vãng lai hoặc thành viên) |
-| GET | `/orders` | 🔒 | Đơn hàng của tôi, phân trang |
-| GET | `/orders/{code}` | 🔒 | Chi tiết đơn + lịch sử trạng thái |
-| POST | `/orders/{code}/cancel` | 🔒 | Hủy đơn đang "Chờ xác nhận" (hoàn kho) |
+| POST | `/orders` | tùy chọn | Đặt hàng (khách vãng lai hoặc thành viên), tối đa 10 đơn/phút mỗi IP |
+| GET | `/orders/lookup?order_code=&phone=` | | Khách tra cứu đơn, phải đúng cả mã đơn và SĐT |
+| GET | `/orders` | 🔒 thành viên | Đơn hàng của tôi, phân trang |
+| GET | `/orders/{code}` | 🔒 thành viên | Chi tiết đơn + lịch sử trạng thái |
+| POST / PATCH | `/orders/{code}/cancel` | 🔒 thành viên | Hủy đơn đang "Chờ xác nhận" (hoàn kho, hoàn lượt mã) |
+| GET | `/orders/{code}/invoice` | 🔒 thành viên | Tải hóa đơn PDF |
+| POST | `/admin/login` | | Đăng nhập quản trị, trả token `admin-token` |
+| GET | `/admin/me` | 🔒 quản trị | Thông tin tài khoản quản trị |
+| POST | `/admin/logout` | 🔒 quản trị | Thu hồi token |
+| POST | `/admin/register` | 🔒 admin | Tạo tài khoản admin / editor / sale |
+| GET | `/admin/orders?keyword=&status=` | 🔒 quản trị | Danh sách đơn, tìm theo mã, tên, SĐT, email |
+| GET | `/admin/orders/{id}` | 🔒 quản trị | Chi tiết đơn, lịch sử ghi tên người thao tác |
+| PATCH | `/admin/orders/{id}/status` | 🔒 quản trị | Đổi trạng thái theo đúng thứ tự |
+| PATCH | `/admin/orders/{id}/cancel` | 🔒 quản trị | Hủy đơn, bắt buộc `note` (lý do) |
+| GET | `/admin/orders/{id}/invoice` | 🔒 quản trị | Tải hóa đơn PDF |
+
+🔒 quản trị = token của tài khoản có vai trò `admin`, `editor` hoặc `sale`. Token thành viên gọi API quản trị nhận **403**;
+token quản trị gọi "đơn hàng của tôi" cũng nhận **403**; không gửi token nhận **401**.
 
 ## CRUD 3 bảng: categories, brands, products
 
@@ -199,6 +213,62 @@ Nếu gửi kèm token, đơn được gắn vào tài khoản. Trả về 201:
 
 Lỗi hết hàng / ngừng bán trả 422 với `errors.cart`; mã khuyến mãi sai trả 422 với `errors.promo_code`.
 
+## Bảo vệ CRUD, đặt hàng, đơn hàng quản trị và hóa đơn PDF
+
+Theo các bài **User P3 · Quản trị · Bảo vệ CRUD**, **P4 · Đặt hàng** và **P4 · Hóa đơn, quản trị, PDF**.
+
+### Đăng nhập quản trị (bảo vệ CRUD)
+
+```http
+POST /api/v1/admin/login
+{"email": "admin@tungflower.vn", "password": "Admin@123"}
+```
+
+Trả `token` (tên `admin-token`). Gửi `Authorization: Bearer <token>` cho mọi API quản trị, kể cả thêm/sửa/xóa
+danh mục, thương hiệu, sản phẩm. Route `login` nằm **ngoài** nhóm middleware; `me`, `logout`, `register` nằm **trong**.
+API quản trị mới chỉ cần đặt vào nhóm `['auth:sanctum', EnsureActiveToken::class, 'role:admin,editor,sale']`
+trong `routes/api.php` là tự động được bảo vệ. Tài khoản bị khóa thì token cũ cũng bị chặn ở mọi request (403).
+
+`POST /admin/register` dùng `AdminRegisterRequest`: `authorize()` chỉ cho vai trò `admin`
+(editor/sale gọi sẽ nhận 403 "This action is unauthorized."), `role` chỉ nhận `admin`, `editor`, `sale`.
+Trả 201 với thông tin tài khoản mới và **không** tạo token cho người được tạo.
+
+> Khác đồ án mẫu: project dùng chung bảng `users` (cột `role`) nên đăng nhập quản trị bằng **email**
+> thay vì `username` của bảng `admins`.
+
+### Đặt hàng
+
+`POST /orders` dùng `CheckoutRequest`. Body không có `subtotal`, `total`, `discount`, `status`: client gửi lên cũng bị bỏ qua,
+tiền do server tính. Toàn bộ thao tác ghi nằm trong `DB::transaction`, sản phẩm được khóa bằng `lockForUpdate()`
+(hai khách mua món cuối cùng thì người thứ hai nhận 422 hết hàng), mã giảm giá được chuẩn hóa `strtoupper(trim(...))`
+và tăng `used_count` ngay trong transaction (lỗi phía sau thì được hoàn lại).
+
+### Trạng thái đơn hàng
+
+`pending` (Chờ xác nhận) → `confirmed` (Đã xác nhận) → `shipping` (Đang giao) → `completed` (Hoàn tất).
+Từ 3 trạng thái đầu có thể hủy (`cancelled`). `Order::canTransitionTo()` chặn nhảy cóc (Chờ xác nhận → Hoàn tất)
+và chặn mở lại đơn đã hủy / đã hoàn tất (422). Mọi thay đổi đi qua `Order::changeStatus()`:
+hủy đơn tự hoàn kho và hoàn lượt mã, lịch sử ghi lại người thao tác (`changed_by` = null khi khách tự hủy).
+Đơn hoàn tất thì `payment_status` = 1 "Đã thanh toán" (giao thành công là đã thu tiền COD).
+
+```http
+PATCH /api/v1/admin/orders/1/status
+{"status": "confirmed", "note": "Đã gọi xác nhận"}
+```
+
+### Hóa đơn PDF
+
+Dùng gói `barryvdh/laravel-dompdf`, view `resources/views/invoices/order.blade.php` với font **DejaVu Sans**
+(không có font này thì chữ tiếng Việt có dấu thành dấu ?). Hàm `Order::invoicePdf()` dùng chung cho
+`GET /orders/{code}/invoice` (thành viên) và `GET /admin/orders/{id}/invoice` (quản trị), file tải về tên `HoaDon_<mã đơn>.pdf`.
+Trong Postman bấm mũi tên cạnh nút **Send → Send and Download**.
+
+### Postman
+
+Import `docs/postman/TungFlower_API_v1_DonHang_QuanTri.postman_collection.json` rồi chạy lần lượt thư mục 1 → 5:
+Xác thực - quản trị, Xác thực - thành viên, Đặt hàng, Đơn hàng - thành viên, Đơn hàng - quản trị.
+Token được script tự lưu vào `admin_token` / `member_token` và gắn ở cấp thư mục (các request để *Inherit auth from parent*).
+
 ## Thử nhanh bằng curl
 
 ```bash
@@ -218,8 +288,10 @@ curl -s http://localhost:8000/api/v1/orders -H 'Accept: application/json' -H "Au
 - Routes: `routes/api.php` (nhóm `v1`)
 - Controllers: `app/Http/Controllers/Api/V1/` (`CategoryController`, `BrandController`, `ProductController`, …)
 - Form Request: `app/Http/Requests/Api/V1/`
-- Phân quyền admin: `app/Http/Middleware/EnsureUserHasRole.php` (`role:admin`)
+- Phân quyền: `app/Http/Middleware/EnsureUserHasRole.php` (`role:admin,editor,sale`, `role:member`)
+- Quản trị: `app/Http/Controllers/Api/V1/Admin/` (`AuthController`, `OrderController`)
+- Trạng thái đơn, hóa đơn: `app/Models/Order.php`, `resources/views/invoices/order.blade.php`
 - Định dạng JSON: `app/Http/Resources/V1/`
 - Logic đặt / hủy đơn dùng chung với web: `app/Services/OrderPlacer.php`
-- Test: `tests/Feature/ApiV1Test.php`, `tests/Feature/Api/CatalogCrudTest.php`
-- Postman: `docs/postman/TungFlower_API_v1_CRUD.postman_collection.json`
+- Test: `tests/Feature/ApiV1Test.php`, `tests/Feature/Api/CatalogCrudTest.php`, `tests/Feature/Api/AdminAndOrderApiTest.php`
+- Postman: `docs/postman/TungFlower_API_v1_CRUD.postman_collection.json`, `docs/postman/TungFlower_API_v1_DonHang_QuanTri.postman_collection.json`
