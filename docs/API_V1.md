@@ -16,7 +16,7 @@ API REST không trạng thái (stateless) cho ứng dụng di động React Nati
 |---|---|
 | 200 / 201 | Thành công / Đã tạo |
 | 401 | Thiếu hoặc sai token |
-| 403 | Tài khoản bị khóa |
+| 403 | Tài khoản bị khóa, hoặc không phải admin khi thêm/sửa/xóa |
 | 404 | Không tìm thấy (hoặc đang ẩn) |
 | 422 | Dữ liệu không hợp lệ: `{ "message": "...", "errors": { "field": ["..."] } }` |
 | 429 | Gửi quá nhiều request |
@@ -25,9 +25,10 @@ API REST không trạng thái (stateless) cho ứng dụng di động React Nati
 
 | Method | Endpoint | Auth | Mô tả |
 |---|---|---|---|
-| GET | `/categories` | | Danh mục đang bật kèm `products_count` |
-| GET | `/products` | | Danh sách sản phẩm, phân trang |
-| GET | `/products/{id}` | | Chi tiết sản phẩm + `related` |
+| GET | `/categories`, `/categories/{id}`, `/categories/slug/{slug}` | | Danh mục (xem mục CRUD bên dưới) |
+| GET | `/brands`, `/brands/{id}`, `/brands/slug/{slug}` | | Thương hiệu / nguồn hoa |
+| GET | `/products`, `/products/{id}`, `/products/slug/{slug}` | | Sản phẩm; chi tiết kèm `related` |
+| POST / PUT / PATCH / DELETE | `/categories`, `/brands`, `/products` | 🔒 admin | Thêm / sửa / xóa (xem mục CRUD) |
 | GET | `/posts` | | Danh sách bài viết (`?q=`, `?page=`) |
 | GET | `/posts/{slug}` | | Chi tiết bài viết (có `content`) |
 | POST | `/auth/register` | | Đăng ký, trả về token |
@@ -40,6 +41,78 @@ API REST không trạng thái (stateless) cho ứng dụng di động React Nati
 | GET | `/orders` | 🔒 | Đơn hàng của tôi, phân trang |
 | GET | `/orders/{code}` | 🔒 | Chi tiết đơn + lịch sử trạng thái |
 | POST | `/orders/{code}/cancel` | 🔒 | Hủy đơn đang "Chờ xác nhận" (hoàn kho) |
+
+## CRUD 3 bảng: categories, brands, products
+
+Mỗi bảng có đủ 5 hành động REST (`Route::apiResource`), kiểm tra dữ liệu bằng **Form Request**
+(`app/Http/Requests/Api/V1/Store*Request.php`, `Update*Request.php`), trả JSON qua **API Resource**.
+Bảng sản phẩm trong database là `bouquets` (model `Bouquet`), API đặt tên là `/products`.
+
+| Method | Endpoint | Mô tả | Quyền |
+|---|---|---|---|
+| GET | `/{bảng}` | Danh sách, phân trang (`page`, `per_page`), tìm kiếm `search` | công khai |
+| GET | `/{bảng}/{id}` | Chi tiết theo id | công khai |
+| GET | `/{bảng}/slug/{slug}` | Chi tiết theo slug | công khai |
+| POST | `/{bảng}` | Thêm mới → **201** | 🔒 admin |
+| PUT / PATCH | `/{bảng}/{id}` | Sửa (chỉ trường được gửi lên mới bị đổi) | 🔒 admin |
+| DELETE | `/{bảng}/{id}` | Xóa | 🔒 admin |
+
+`{bảng}` = `categories` | `brands` | `products`.
+
+- Khách chỉ thấy bản ghi đang bật (`active = true`); admin gửi kèm token thì thấy cả bản ghi đang ẩn và lọc được bằng `?active=0|1`.
+- `slug` không bắt buộc khi thêm mới: bỏ trống thì tự tạo từ `name` (trùng thì thêm `-2`, `-3`…). `sku` của sản phẩm bỏ trống thì tự sinh `TF-XXXXXX`.
+- Không xóa được danh mục / thương hiệu còn sản phẩm, và sản phẩm đã có trong đơn hàng hoặc phiếu kho (trả **422**); hãy sửa `active = false` để ẩn.
+- Sai dữ liệu trả **422** với thông báo tiếng Việt theo từng trường; không tìm thấy id trả **404**.
+- Tài khoản admin mẫu: `admin@tungflower.vn` / `Admin@123`.
+
+Lọc sản phẩm: `search` (hoặc `q`), `category_id` (hoặc `category` = id/slug), `brand_id` (hoặc `brand`), `min_price`, `max_price`,
+`sort` = `newest` | `bestseller` | `price_asc` | `price_desc`.
+
+### Các trường
+
+**categories**: `name`* (≤100), `slug`, `description`, `image` (đường dẫn `/…` hoặc `http(s)://…`), `featured` (bool), `sort` (0–999), `active` (bool).
+
+**brands**: `name`* (≤100), `slug`, `origin`, `description`, `logo`, `sort`, `active`.
+
+**products**: `category_id`*, `brand_id`*, `name`* (≤140), `slug`, `sku`, `flowers`* (thành phần hoa, ≤220), `description`,
+`price`* (số nguyên, 10.000–100.000.000 đ), `sale_price` (< `price`), `stock`* (≥ 0), `image`*, `is_new`, `on_rack`, `active`.
+
+(\* = bắt buộc khi thêm mới; khi sửa chỉ gửi các trường cần đổi.)
+
+### Ví dụ
+
+```json
+// POST /api/v1/products   (Authorization: Bearer <token admin>)
+{
+  "category_id": 1,
+  "brand_id": 1,
+  "name": "Bó Hồng Đỏ 20 Bông",
+  "flowers": "Hồng đỏ Đà Lạt · Baby trắng",
+  "price": 650000,
+  "sale_price": 590000,
+  "stock": 15,
+  "image": "/assets/img/b08-red-rose.webp"
+}
+// 201
+{ "data": { "id": 20, "slug": "bo-hong-do-20-bong", "sku": "TF-8KQ2ZD", "effective_price": 590000, … },
+  "message": "Đã thêm sản phẩm \"Bó Hồng Đỏ 20 Bông\"." }
+```
+
+```json
+// PATCH /api/v1/products/20
+{ "sale_price": 990000 }
+// 422
+{ "message": "Giá khuyến mãi phải nhỏ hơn giá gốc.", "errors": { "sale_price": ["Giá khuyến mãi phải nhỏ hơn giá gốc."] } }
+```
+
+### Test bằng Postman
+
+1. Chạy server: `php artisan serve`.
+2. Trong Postman: **Import** → chọn file [`docs/postman/TungFlower_API_v1_CRUD.postman_collection.json`](postman/TungFlower_API_v1_CRUD.postman_collection.json).
+3. Chạy **0. Đăng nhập → Đăng nhập admin** trước: token tự lưu vào biến `{{token}}`.
+4. Mở từng thư mục (Danh mục, Thương hiệu, Sản phẩm) và chạy lần lượt: Danh sách → Thêm mới → Chi tiết → Sửa (PUT) → Sửa một phần (PATCH) → Thêm mới bị lỗi validate → Xóa.
+   Id của bản ghi vừa thêm được tự lưu, nên các request sau dùng luôn. Có thể bấm **Run collection** để chạy hết một lượt.
+5. Server chạy ở địa chỉ khác thì sửa biến `base_url` của collection.
 
 ### GET `/products`
 
@@ -143,7 +216,10 @@ curl -s http://localhost:8000/api/v1/orders -H 'Accept: application/json' -H "Au
 ## Mã nguồn
 
 - Routes: `routes/api.php` (nhóm `v1`)
-- Controllers: `app/Http/Controllers/Api/V1/`
+- Controllers: `app/Http/Controllers/Api/V1/` (`CategoryController`, `BrandController`, `ProductController`, …)
+- Form Request: `app/Http/Requests/Api/V1/`
+- Phân quyền admin: `app/Http/Middleware/EnsureUserHasRole.php` (`role:admin`)
 - Định dạng JSON: `app/Http/Resources/V1/`
 - Logic đặt / hủy đơn dùng chung với web: `app/Services/OrderPlacer.php`
-- Test: `tests/Feature/ApiV1Test.php`
+- Test: `tests/Feature/ApiV1Test.php`, `tests/Feature/Api/CatalogCrudTest.php`
+- Postman: `docs/postman/TungFlower_API_v1_CRUD.postman_collection.json`

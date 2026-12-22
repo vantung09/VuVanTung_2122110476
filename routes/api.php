@@ -10,8 +10,11 @@ use App\Http\Controllers\Api\MemberAuthController;
 use App\Http\Controllers\Api\OrderController;
 use App\Http\Controllers\Api\StorefrontController;
 use App\Http\Controllers\Api\V1\AuthController as V1AuthController;
-use App\Http\Controllers\Api\V1\CatalogController as V1CatalogController;
+use App\Http\Controllers\Api\V1\BrandController as V1BrandController;
+use App\Http\Controllers\Api\V1\CategoryController as V1CategoryController;
 use App\Http\Controllers\Api\V1\OrderController as V1OrderController;
+use App\Http\Controllers\Api\V1\PostController as V1PostController;
+use App\Http\Controllers\Api\V1\ProductController as V1ProductController;
 use App\Http\Middleware\EnsureActiveToken;
 use App\Http\Middleware\PublicCache;
 use Illuminate\Cookie\Middleware\AddQueuedCookiesToResponse;
@@ -152,11 +155,26 @@ Route::prefix('v1')
     ->withoutMiddleware([EncryptCookies::class, AddQueuedCookiesToResponse::class, StartSession::class])
     ->middleware('throttle:api-v1')
     ->group(function () {
-        Route::get('/categories', [V1CatalogController::class, 'categories']);
-        Route::get('/products', [V1CatalogController::class, 'products']);
-        Route::get('/products/{id}', [V1CatalogController::class, 'product'])->whereNumber('id');
-        Route::get('/posts', [V1CatalogController::class, 'posts']);
-        Route::get('/posts/{slug}', [V1CatalogController::class, 'post']);
+        // ----- CRUD 3 bảng: categories, brands, products (bảng bouquets) -----
+        // Xem (index, show, tra theo slug): công khai.
+        Route::get('categories/slug/{category:slug}', [V1CategoryController::class, 'show'])->name('v1.categories.show-by-slug');
+        Route::apiResource('categories', V1CategoryController::class)->only(['index', 'show'])->names('v1.categories');
+
+        Route::get('brands/slug/{brand:slug}', [V1BrandController::class, 'show'])->name('v1.brands.show-by-slug');
+        Route::apiResource('brands', V1BrandController::class)->only(['index', 'show'])->names('v1.brands');
+
+        Route::get('products/slug/{product:slug}', [V1ProductController::class, 'show'])->name('v1.products.show-by-slug');
+        Route::apiResource('products', V1ProductController::class)->only(['index', 'show'])->names('v1.products');
+
+        // Thêm, sửa, xóa: cần token của tài khoản admin.
+        Route::middleware(['auth:sanctum', EnsureActiveToken::class, 'role:admin'])->group(function () {
+            Route::apiResource('categories', V1CategoryController::class)->only(['store', 'update', 'destroy'])->names('v1.categories');
+            Route::apiResource('brands', V1BrandController::class)->only(['store', 'update', 'destroy'])->names('v1.brands');
+            Route::apiResource('products', V1ProductController::class)->only(['store', 'update', 'destroy'])->names('v1.products');
+        });
+
+        Route::get('/posts', [V1PostController::class, 'index']);
+        Route::get('/posts/{slug}', [V1PostController::class, 'show']);
 
         Route::post('/auth/register', [V1AuthController::class, 'register'])->middleware('throttle:api-v1-auth');
         Route::post('/auth/login', [V1AuthController::class, 'login'])->middleware('throttle:api-v1-auth');
