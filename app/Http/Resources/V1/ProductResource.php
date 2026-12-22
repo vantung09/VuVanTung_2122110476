@@ -17,6 +17,8 @@ class ProductResource extends JsonResource
     {
         return [
             'id' => $this->id,
+            'category_id' => $this->category_id,
+            'brand_id' => $this->brand_id,
             'slug' => $this->slug,
             'sku' => $this->sku,
             'name' => $this->name,
@@ -30,6 +32,8 @@ class ProductResource extends JsonResource
             'in_stock' => $this->stock > 0,
             'sold_count' => $this->sold_count,
             'is_new' => $this->is_new,
+            'on_rack' => $this->on_rack,
+            'active' => $this->active,
             'image' => MediaUrl::absolute($this->image),
             'category' => $this->whenLoaded('category', fn () => $this->category ? [
                 'id' => $this->category->id,
@@ -46,6 +50,8 @@ class ProductResource extends JsonResource
                 'qty' => (int) $stem->pivot->qty,
                 'image' => MediaUrl::absolute($stem->image, null),
             ])->values()),
+            'created_at' => $this->created_at?->toIso8601String(),
+            'updated_at' => $this->updated_at?->toIso8601String(),
         ];
     }
 }

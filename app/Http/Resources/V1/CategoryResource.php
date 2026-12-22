@@ -18,7 +18,14 @@ class CategoryResource extends JsonResource
             'id' => $this->id,
             'name' => $this->name,
             'slug' => $this->slug,
+            'description' => $this->description,
+            'image' => MediaUrl::absolute($this->image, null),
+            'featured' => (bool) $this->featured,
+            'sort' => $this->sort,
+            'active' => (bool) $this->active,
             'products_count' => $this->whenCounted('bouquets'),
+            'created_at' => $this->created_at?->toIso8601String(),
+            'updated_at' => $this->updated_at?->toIso8601String(),
         ];
     }
 }
