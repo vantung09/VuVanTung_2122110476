@@ -109,6 +109,23 @@
       "group": { "kind": "build", "isDefault": true }
     },
     {
+      "label": "Next.js: frontend (localhost:3000)",
+      "type": "shell",
+      "command": "npm install && npm run dev",
+      "options": { "cwd": "${workspaceFolder}/frontend" },
+      "isBackground": true,
+      "problemMatcher": {
+        "owner": "nextjs",
+        "pattern": { "regexp": "^__never_matches__$" },
+        "background": {
+          "activesBegin": true,
+          "beginsPattern": "next dev|Next\\.js",
+          "endsPattern": "Ready in"
+        }
+      },
+      "presentation": { "reveal": "always", "panel": "dedicated" }
+    },
+    {
       "label": "Seed lại dữ liệu mẫu",
       "type": "shell",
       "command": "php artisan migrate:fresh --seed --force",
