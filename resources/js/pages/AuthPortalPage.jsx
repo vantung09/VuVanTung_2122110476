@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { apiFetch } from '../utils/api';
 import { formatVND } from '../utils/format';
+import { PASSWORD_HINT, emailProps, passwordProps, phoneProps } from '../utils/validation';
 
 const PAYMENT_LABELS = {
   cod: 'Thanh toán khi nhận hàng (COD)',
@@ -219,6 +220,7 @@ function RegisterView({ onUserChanged, onNavigate, onToast }) {
                 <input
                   type="tel"
                   required
+                  {...phoneProps}
                   className="ec-input"
                   placeholder="0912345678"
                   value={form.phone}
@@ -232,6 +234,7 @@ function RegisterView({ onUserChanged, onNavigate, onToast }) {
               <input
                 type="email"
                 required
+                {...emailProps}
                 className="ec-input"
                 placeholder="ban@email.com"
                 value={form.email}
@@ -252,11 +255,11 @@ function RegisterView({ onUserChanged, onNavigate, onToast }) {
 
             <div className="ec-form-row">
               <label className="ec-field">
-                <span>Mật khẩu (tối thiểu 6 ký tự) *</span>
+                <span>Mật khẩu *</span>
                 <input
                   type="password"
                   required
-                  minLength={6}
+                  {...passwordProps}
                   className="ec-input"
                   value={form.password}
                   onChange={(e) => setForm({ ...form, password: e.target.value })}
@@ -267,13 +270,13 @@ function RegisterView({ onUserChanged, onNavigate, onToast }) {
                 <input
                   type="password"
                   required
-                  minLength={6}
                   className="ec-input"
                   value={form.password_confirmation}
                   onChange={(e) => setForm({ ...form, password_confirmation: e.target.value })}
                 />
               </label>
             </div>
+            <p className="ec-muted">{PASSWORD_HINT}</p>
 
             <button type="submit" className="btn btn--gold ec-w-full" disabled={busy}>
               {busy ? 'Đang tạo tài khoản...' : 'Tạo tài khoản thành viên'}
@@ -301,7 +304,6 @@ function ForgotPasswordView({ onNavigate, onToast }) {
   const [step, setStep] = useState(1);
   const [email, setEmail] = useState('');
   const [token, setToken] = useState('');
-  const [devOtp, setDevOtp] = useState('');
   const [password, setPassword] = useState('');
   const [passwordConfirmation, setPasswordConfirmation] = useState('');
   const [error, setError] = useState('');
@@ -316,10 +318,6 @@ function ForgotPasswordView({ onNavigate, onToast }) {
         method: 'POST',
         body: { email },
       });
-      if (res.dev_otp) {
-        setDevOtp(res.dev_otp);
-        setToken(res.dev_otp);
-      }
       setStep(2);
       onToast(res.message);
     } catch (err) {
@@ -371,6 +369,7 @@ function ForgotPasswordView({ onNavigate, onToast }) {
                 <input
                   type="email"
                   required
+                  {...emailProps}
                   className="ec-input"
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
@@ -382,11 +381,7 @@ function ForgotPasswordView({ onNavigate, onToast }) {
             </form>
           ) : (
             <form className="ec-form" onSubmit={handleReset}>
-              {devOtp && (
-                <div className="ec-alert-gold">
-                  [Môi trường Local/Test] Mã OTP khôi phục của bạn là: <b>{devOtp}</b> (đã tự động điền).
-                </div>
-              )}
+              <p className="ec-muted">Mã 6 chữ số đã được gửi tới <b>{email}</b>. Vui lòng mở email (kiểm tra cả mục Spam) và nhập mã vào ô bên dưới.</p>
               <label className="ec-field">
                 <span>Mã xác thực OTP (6 chữ số) *</span>
                 <input
@@ -402,18 +397,18 @@ function ForgotPasswordView({ onNavigate, onToast }) {
                 <input
                   type="password"
                   required
-                  minLength={6}
+                  {...passwordProps}
                   className="ec-input"
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                 />
               </label>
+              <p className="ec-muted">{PASSWORD_HINT}</p>
               <label className="ec-field">
                 <span>Xác nhận mật khẩu mới *</span>
                 <input
                   type="password"
                   required
-                  minLength={6}
                   className="ec-input"
                   value={passwordConfirmation}
                   onChange={(e) => setPasswordConfirmation(e.target.value)}
@@ -614,6 +609,7 @@ function MemberDashboard({ activeTab, user, onUserChanged, onNavigate, onToast }
                   <input
                     type="tel"
                     required
+                    {...phoneProps}
                     className="ec-input"
                     value={profileForm.phone}
                     onChange={(e) => setProfileForm({ ...profileForm, phone: e.target.value })}
@@ -647,12 +643,14 @@ function MemberDashboard({ activeTab, user, onUserChanged, onNavigate, onToast }
                   <span>Mật khẩu mới</span>
                   <input
                     type="password"
+                    {...passwordProps}
                     className="ec-input"
                     value={profileForm.new_password}
                     onChange={(e) => setProfileForm({ ...profileForm, new_password: e.target.value })}
                   />
                 </label>
               </div>
+              <p className="ec-muted">{PASSWORD_HINT}</p>
 
               <label className="ec-field" style={{ maxWidth: 350 }}>
                 <span>Xác nhận mật khẩu mới</span>

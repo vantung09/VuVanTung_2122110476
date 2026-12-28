@@ -88,8 +88,8 @@ class EcommerceFullFlowTest extends TestCase
             'email' => 'minhthu@example.com',
             'phone' => '0912345678',
             'address' => '18 Phan Đình Phùng, Ba Đình, Hà Nội',
-            'password' => 'Secret123',
-            'password_confirmation' => 'Secret123',
+            'password' => 'Secret@123',
+            'password_confirmation' => 'Secret@123',
         ])->assertCreated();
 
         $userId = $reg->json('user.id');
@@ -100,15 +100,20 @@ class EcommerceFullFlowTest extends TestCase
         $otpRes = $this->postJson('/api/auth/forgot-password', [
             'email' => 'minhthu@example.com',
         ])->assertOk();
-        $otp = $otpRes->json('dev_otp');
-        $this->assertNotEmpty($otp);
-        Mail::assertSent(PasswordResetOtpMail::class, fn (PasswordResetOtpMail $mail): bool => $mail->hasTo('minhthu@example.com') && $mail->otpCode === $otp);
+        $otpRes->assertJsonMissingPath('dev_otp');
+        $otp = '';
+        Mail::assertSent(PasswordResetOtpMail::class, function (PasswordResetOtpMail $mail) use (&$otp): bool {
+            $otp = $mail->otpCode;
+
+            return $mail->hasTo('minhthu@example.com');
+        });
+        $this->assertMatchesRegularExpression('/^\d{6}$/', $otp);
 
         $this->postJson('/api/auth/reset-password', [
             'email' => 'minhthu@example.com',
             'token' => $otp,
-            'password' => 'NewPass123',
-            'password_confirmation' => 'NewPass123',
+            'password' => 'NewPass@123',
+            'password_confirmation' => 'NewPass@123',
         ])->assertOk();
 
         // 3. Update profile

@@ -17,6 +17,20 @@ use Throwable;
 
 class MemberAuthController extends Controller
 {
+    /** Trên 6 ký tự, có ít nhất 1 chữ số và 1 ký tự đặc biệt. */
+    private const PASSWORD_RULES = ['string', 'min:7', 'regex:/[0-9]/', 'regex:/[^\p{L}\p{N}\s]/u', 'confirmed'];
+
+    /** Số di động Việt Nam: 0/84/+84 + đầu số 3, 5, 7, 8, 9 + 8 chữ số. */
+    private const PHONE_RULES = ['required', 'string', 'regex:/^(\+?84|0)[35789][0-9]{8}$/'];
+
+    private const PASSWORD_MIN_MESSAGE = 'Mật khẩu phải trên 6 ký tự.';
+
+    private const PASSWORD_FORMAT_MESSAGE = 'Mật khẩu phải có ít nhất 1 chữ số và 1 ký tự đặc biệt (ví dụ: @, #, !).';
+
+    private const PHONE_MESSAGE = 'Số điện thoại phải là số di động Việt Nam gồm 10 chữ số (ví dụ: 0912345678).';
+
+    private const EMAIL_MESSAGE = 'Email chưa đúng định dạng (ví dụ: ten@gmail.com).';
+
     public function me(Request $request): JsonResponse
     {
         $user = Auth::user();
@@ -37,17 +51,19 @@ class MemberAuthController extends Controller
     {
         $v = $request->validate([
             'name' => 'required|string|max:100',
-            'email' => 'required|email|max:120|unique:users,email',
-            'phone' => ['required', 'string', 'regex:/^(\+?84|0)[0-9]{9,10}$/'],
+            'email' => 'required|email:filter|max:120|unique:users,email',
+            'phone' => self::PHONE_RULES,
             'address' => 'nullable|string|max:200',
-            'password' => 'required|string|min:6|confirmed',
+            'password' => ['required', ...self::PASSWORD_RULES],
         ], [
             'name.required' => 'Vui lòng nhập họ và tên.',
             'email.required' => 'Vui lòng nhập địa chỉ email.',
+            'email.email' => self::EMAIL_MESSAGE,
             'email.unique' => 'Email này đã được đăng ký tài khoản.',
             'phone.required' => 'Vui lòng nhập số điện thoại.',
-            'phone.regex' => 'Số điện thoại chưa đúng định dạng Việt Nam.',
-            'password.min' => 'Mật khẩu cần tối thiểu 6 ký tự.',
+            'phone.regex' => self::PHONE_MESSAGE,
+            'password.min' => self::PASSWORD_MIN_MESSAGE,
+            'password.regex' => self::PASSWORD_FORMAT_MESSAGE,
             'password.confirmed' => 'Mật khẩu xác nhận không khớp.',
         ]);
 
@@ -117,6 +133,9 @@ class MemberAuthController extends Controller
     {
         $v = $request->validate([
             'email' => 'required|email',
+        ], [
+            'email.required' => 'Vui lòng nhập địa chỉ email.',
+            'email.email' => self::EMAIL_MESSAGE,
         ]);
 
         $email = strtolower(trim($v['email']));
@@ -148,7 +167,6 @@ class MemberAuthController extends Controller
 
         return response()->json([
             'message' => 'Đã gửi mã khôi phục tới '.$email.' (hiệu lực 30 phút). Kiểm tra cả hộp thư Spam.',
-            'dev_otp' => app()->environment('local', 'testing') ? $code : null,
         ]);
     }
 
@@ -157,9 +175,11 @@ class MemberAuthController extends Controller
         $v = $request->validate([
             'email' => 'required|email',
             'token' => 'required|string',
-            'password' => 'required|string|min:6|confirmed',
+            'password' => ['required', ...self::PASSWORD_RULES],
         ], [
-            'password.min' => 'Mật khẩu mới cần tối thiểu 6 ký tự.',
+            'email.email' => self::EMAIL_MESSAGE,
+            'password.min' => self::PASSWORD_MIN_MESSAGE,
+            'password.regex' => self::PASSWORD_FORMAT_MESSAGE,
             'password.confirmed' => 'Mật khẩu xác nhận không khớp.',
         ]);
 
@@ -194,14 +214,15 @@ class MemberAuthController extends Controller
 
         $v = $request->validate([
             'name' => 'required|string|max:100',
-            'phone' => ['required', 'string', 'regex:/^(\+?84|0)[0-9]{9,10}$/'],
+            'phone' => self::PHONE_RULES,
             'address' => 'nullable|string|max:220',
             'current_password' => 'nullable|required_with:new_password|string',
-            'new_password' => 'nullable|string|min:6|confirmed',
+            'new_password' => ['nullable', ...self::PASSWORD_RULES],
         ], [
             'name.required' => 'Họ tên không được để trống.',
-            'phone.regex' => 'Số điện thoại chưa đúng định dạng.',
-            'new_password.min' => 'Mật khẩu mới cần tối thiểu 6 ký tự.',
+            'phone.regex' => self::PHONE_MESSAGE,
+            'new_password.min' => self::PASSWORD_MIN_MESSAGE,
+            'new_password.regex' => self::PASSWORD_FORMAT_MESSAGE,
             'new_password.confirmed' => 'Xác nhận mật khẩu mới không khớp.',
         ]);
 
