@@ -18,7 +18,7 @@ Website tiệm hoa tươi cao cấp **Tùng Flower** xây dựng trên nền t�
 ### Yêu cầu
 - **PHP >= 8.3** (bật extension `openssl`, `curl`, `pdo_sqlite` hoặc `pdo_mysql`, `mbstring`, `xml`, `fileinfo`, `zip`)
 - **Composer >= 2.x**
-- **Node.js >= 20** & **npm** *(chỉ bắt buộc khi bạn muốn chỉnh sửa giao diện React; bản build sẵn đã có trong `public/build`)*
+- **Node.js 20.19+ hoặc 22.12+** & **npm** (bắt buộc để build giao diện React, vì `public/build` không được đưa lên Git)
 
 ### Các bước chạy nhanh
 
@@ -27,23 +27,52 @@ Website tiệm hoa tươi cao cấp **Tùng Flower** xây dựng trên nền t�
 composer install
 
 # 2. Tạo file cấu hình môi trường & khóa ứng dụng
-cp .env.example .env
+php -r "file_exists('.env') || copy('.env.example', '.env');"
 php artisan key:generate
 
 # 3. Khởi tạo cơ sở dữ liệu SQLite và nạp sẵn dữ liệu mẫu Tùng Flower
-touch database/database.sqlite
+php -r "touch('database/database.sqlite');"
 php artisan migrate --seed
 
-# 4. Chạy server (giao diện React đã được build sẵn trong public/build)
+# 4. Cài thư viện và build giao diện React (bỏ qua bước này web sẽ báo lỗi 500)
+npm ci --ignore-scripts
+npm run build
+
+# 5. Chạy server
 php artisan serve
 ```
 
 Mở trình duyệt tại địa chỉ hiển thị trên terminal (mặc định `http://127.0.0.1:8000`).
 
+### Gửi mã OTP qua Gmail (không bắt buộc)
+Mặc định email không được gửi đi mà chỉ ghi vào `storage/logs/laravel.log`. Để gửi thật, tạo [Mật khẩu ứng dụng Google](https://myaccount.google.com/apppasswords) rồi sửa các dòng sau trong `.env`:
+
+```env
+MAIL_MAILER=smtp
+MAIL_HOST=smtp.gmail.com
+MAIL_PORT=587
+MAIL_USERNAME=ten@gmail.com
+MAIL_PASSWORD="mật khẩu ứng dụng 16 ký tự"
+MAIL_FROM_ADDRESS=ten@gmail.com
+```
+
+Sau đó chạy `php artisan config:clear`. Không đưa file `.env` lên Git.
+
+### Lỗi thường gặp khi chạy trên máy mới
+
+| Lỗi | Cách xử lý |
+|---|---|
+| `Vite manifest not found` (lỗi 500) | Chạy `npm ci --ignore-scripts` rồi `npm run build` |
+| `could not find driver` | Bật `pdo_sqlite` và `sqlite3` trong `php.ini` |
+| `No application encryption key has been specified` | Chạy `php artisan key:generate` |
+| Cổng 8000 đang được dùng | Chạy `php artisan serve --port=8001` |
+| Lỗi thiếu class hoặc thiếu bảng sau khi `git pull` | Chạy `composer install`, `php artisan migrate`, `npm ci --ignore-scripts` và `npm run build` |
+
+Tài khoản và đơn hàng đã tạo nằm trong `database/database.sqlite`, file này không có trên Git. Muốn mang dữ liệu sang máy khác thì chép file này theo.
+
 ### Khi cần chỉnh sửa giao diện React / CSS
 
 ```bash
-npm install
 npm run dev      # Chạy Vite HMR song song với php artisan serve
 # Hoặc đóng gói bản production:
 npm run build
