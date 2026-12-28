@@ -16,7 +16,7 @@ Website tiệm hoa tươi cao cấp **Tùng Flower** xây dựng trên nền t�
 ## Hướng dẫn cài đặt & chạy trên máy cá nhân (Windows / macOS / Linux)
 
 ### Yêu cầu
-- **PHP >= 8.2** (bật extension `pdo_sqlite` hoặc `pdo_mysql`, `mbstring`, `xml`, `fileinfo`)
+- **PHP >= 8.3** (bật extension `openssl`, `curl`, `pdo_sqlite` hoặc `pdo_mysql`, `mbstring`, `xml`, `fileinfo`, `zip`)
 - **Composer >= 2.x**
 - **Node.js >= 20** & **npm** *(chỉ bắt buộc khi bạn muốn chỉnh sửa giao diện React; bản build sẵn đã có trong `public/build`)*
 

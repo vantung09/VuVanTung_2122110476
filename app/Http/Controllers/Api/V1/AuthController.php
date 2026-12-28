@@ -3,36 +3,33 @@
 namespace App\Http\Controllers\Api\V1;
 
 use App\Http\Controllers\Controller;
+use App\Http\Requests\Api\V1\ChangePasswordRequest;
+use App\Http\Requests\Api\V1\LoginRequest;
+use App\Http\Requests\Api\V1\RegisterRequest;
+use App\Http\Requests\Api\V1\SendPasswordOtpRequest;
+use App\Http\Requests\Api\V1\UpdateProfileRequest;
 use App\Http\Resources\V1\UserResource;
+use App\Mail\ChangePasswordOtpMail;
 use App\Models\User;
+use App\Models\UserOtp;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Mail;
 use Illuminate\Validation\ValidationException;
+use Throwable;
 
 class AuthController extends Controller
 {
-    private const PHONE_RULE = 'regex:/^(\+?84|0)[0-9]{9,10}$/';
-
-    public function register(Request $request): JsonResponse
+    /** Đăng ký thành viên: role luôn là 'member', không lấy từ client. */
+    public function register(RegisterRequest $request): JsonResponse
     {
-        $v = $request->validate([
-            'name' => 'required|string|max:100',
-            'email' => 'required|email|max:120|unique:users,email',
-            'phone' => ['required', 'string', self::PHONE_RULE],
-            'address' => 'nullable|string|max:200',
-            'password' => 'required|string|min:6|confirmed',
-            'device_name' => 'nullable|string|max:80',
-        ], [
-            'email.unique' => 'Email này đã được đăng ký tài khoản.',
-            'phone.regex' => 'Số điện thoại chưa đúng định dạng Việt Nam.',
-            'password.min' => 'Mật khẩu cần tối thiểu 6 ký tự.',
-            'password.confirmed' => 'Mật khẩu xác nhận không khớp.',
-        ]);
+        $v = $request->validated();
 
         $user = User::create([
             'name' => $v['name'],
-            'email' => strtolower(trim($v['email'])),
+            'email' => $v['email'],
             'phone' => $v['phone'],
             'address' => $v['address'] ?? null,
             'password' => $v['password'],
@@ -43,15 +40,11 @@ class AuthController extends Controller
         return $this->tokenResponse($user, $v['device_name'] ?? 'mobile', 201);
     }
 
-    public function login(Request $request): JsonResponse
+    public function login(LoginRequest $request): JsonResponse
     {
-        $v = $request->validate([
-            'email' => 'required|email',
-            'password' => 'required|string',
-            'device_name' => 'nullable|string|max:80',
-        ]);
+        $v = $request->validated();
 
-        $user = User::where('email', strtolower(trim($v['email'])))->first();
+        $user = User::where('email', $v['email'])->first();
         if (! $user || ! Hash::check($v['password'], $user->password)) {
             throw ValidationException::withMessages([
                 'email' => ['Email hoặc mật khẩu không chính xác.'],
@@ -72,36 +65,11 @@ class AuthController extends Controller
         return response()->json(['data' => new UserResource($request->user())]);
     }
 
-    public function updateProfile(Request $request): JsonResponse
+    public function updateProfile(UpdateProfileRequest $request): JsonResponse
     {
         /** @var User $user */
         $user = $request->user();
-
-        $v = $request->validate([
-            'name' => 'required|string|max:100',
-            'phone' => ['required', 'string', self::PHONE_RULE],
-            'address' => 'nullable|string|max:220',
-            'current_password' => 'nullable|required_with:new_password|string',
-            'new_password' => 'nullable|string|min:6|confirmed',
-        ], [
-            'phone.regex' => 'Số điện thoại chưa đúng định dạng.',
-            'new_password.confirmed' => 'Xác nhận mật khẩu mới không khớp.',
-        ]);
-
-        if (! empty($v['new_password'])) {
-            if (! Hash::check($v['current_password'] ?? '', $user->password)) {
-                throw ValidationException::withMessages([
-                    'current_password' => ['Mật khẩu hiện tại không chính xác.'],
-                ]);
-            }
-            $user->password = $v['new_password'];
-        }
-
-        $user->fill([
-            'name' => $v['name'],
-            'phone' => $v['phone'],
-            'address' => $v['address'] ?? null,
-        ])->save();
+        $user->update($request->validated());
 
         return response()->json([
             'message' => 'Đã cập nhật thông tin tài khoản.',
@@ -114,6 +82,93 @@ class AuthController extends Controller
         $request->user()->currentAccessToken()?->delete();
 
         return response()->json(['message' => 'Đã đăng xuất.']);
+    }
+
+    /** Đổi mật khẩu, bước 1: gửi mã OTP về email của tài khoản đang đăng nhập. */
+    public function sendPasswordOtp(SendPasswordOtpRequest $request): JsonResponse
+    {
+        /** @var User $user */
+        $user = $request->user();
+        $key = ['user_id' => $user->id, 'purpose' => UserOtp::CHANGE_PASSWORD];
+
+        $wait = UserOtp::where($key)->first()?->secondsUntilResend() ?? 0;
+        if ($wait > 0) {
+            return response()
+                ->json(['message' => "Mã OTP vừa được gửi, vui lòng thử lại sau {$wait} giây."], 429)
+                ->header('Retry-After', (string) $wait);
+        }
+
+        $code = str_pad((string) random_int(0, 999999), 6, '0', STR_PAD_LEFT);
+        UserOtp::where($key)->delete();
+        $otp = UserOtp::create($key + [
+            'code_hash' => Hash::make($code),
+            'attempts' => 0,
+            'expires_at' => now()->addMinutes(UserOtp::VALID_MINUTES),
+        ]);
+
+        try {
+            Mail::to($user->email)->send(new ChangePasswordOtpMail($user->name, $code, UserOtp::VALID_MINUTES));
+        } catch (Throwable $exception) {
+            report($exception);
+            $otp->delete(); // mail chưa đi thì cho phép gửi lại ngay
+
+            return response()->json(['message' => 'Chưa gửi được email, vui lòng thử lại sau ít phút.'], 503);
+        }
+
+        $body = ['message' => "Đã gửi mã OTP tới {$user->email} (hiệu lực ".UserOtp::VALID_MINUTES.' phút). Kiểm tra cả hộp thư Spam.'];
+        if (app()->environment('local', 'testing')) {
+            $body['dev_otp'] = $code; // chỉ có trên máy lập trình, để thử bằng Postman
+        }
+
+        return response()->json($body);
+    }
+
+    /** Đổi mật khẩu, bước 2: kiểm tra OTP rồi lưu mật khẩu mới. */
+    public function changePassword(ChangePasswordRequest $request): JsonResponse
+    {
+        /** @var User $user */
+        $user = $request->user();
+        $v = $request->validated();
+
+        // Trả lỗi ra ngoài thay vì throw bên trong: throw sẽ rollback luôn số lần nhập sai.
+        $error = DB::transaction(function () use ($user, $v): ?string {
+            $otp = UserOtp::where('user_id', $user->id)
+                ->where('purpose', UserOtp::CHANGE_PASSWORD)
+                ->lockForUpdate()
+                ->first();
+
+            if (! $otp) {
+                return 'Bạn chưa yêu cầu mã OTP.';
+            }
+            if ($otp->attempts >= UserOtp::MAX_ATTEMPTS) {
+                return 'Bạn đã nhập sai quá nhiều lần, vui lòng yêu cầu mã mới.';
+            }
+            if ($otp->expires_at->isPast()) {
+                return 'Mã OTP đã hết hạn, vui lòng yêu cầu mã mới.';
+            }
+            if (! Hash::check($v['otp'], $otp->code_hash)) {
+                // Không đổi updated_at: thời gian chờ gửi lại tính từ lúc gửi mã.
+                UserOtp::withoutTimestamps(fn () => $otp->increment('attempts'));
+                $left = UserOtp::MAX_ATTEMPTS - $otp->attempts;
+
+                return $left > 0
+                    ? "Mã OTP không đúng. Bạn còn {$left} lần thử."
+                    : 'Bạn đã nhập sai quá nhiều lần, vui lòng yêu cầu mã mới.';
+            }
+
+            $user->update(['password' => $v['password']]); // cast 'hashed' tự băm
+            $otp->delete(); // mỗi mã chỉ dùng một lần
+            // Đăng xuất các thiết bị khác, giữ lại token đang dùng.
+            $user->tokens()->whereKeyNot($user->currentAccessToken()->getKey())->delete();
+
+            return null;
+        });
+
+        if ($error !== null) {
+            throw ValidationException::withMessages(['otp' => [$error]]);
+        }
+
+        return response()->json(['message' => 'Đổi mật khẩu thành công. Các thiết bị khác đã được đăng xuất.']);
     }
 
     private function tokenResponse(User $user, string $device, int $status = 200): JsonResponse

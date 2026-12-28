@@ -33,9 +33,11 @@ API REST không trạng thái (stateless) cho ứng dụng di động React Nati
 | GET | `/posts/{slug}` | | Chi tiết bài viết (có `content`) |
 | POST | `/auth/register` | | Đăng ký, trả về token |
 | POST | `/auth/login` | | Đăng nhập, trả về token |
-| GET | `/auth/me` | 🔒 | Thông tin tài khoản |
+| GET | `/me` (hoặc `/auth/me`) | 🔒 | Thông tin tài khoản |
 | POST | `/auth/logout` | 🔒 | Thu hồi token hiện tại |
-| PUT | `/me` | 🔒 | Cập nhật hồ sơ (và đổi mật khẩu) |
+| PUT / PATCH | `/me` | 🔒 | Sửa họ tên, SĐT, địa chỉ |
+| POST | `/auth/password/otp` | 🔒 | Đổi mật khẩu, bước 1: gửi OTP về email |
+| PUT | `/auth/password` | 🔒 | Đổi mật khẩu, bước 2: nhập OTP và mật khẩu mới |
 | POST | `/promotions/check` | | Kiểm tra mã khuyến mãi |
 | POST | `/orders` | tùy chọn | Đặt hàng (khách vãng lai hoặc thành viên), tối đa 10 đơn/phút mỗi IP |
 | GET | `/orders/lookup?order_code=&phone=` | | Khách tra cứu đơn, phải đúng cả mã đơn và SĐT |
@@ -269,6 +271,62 @@ Import `docs/postman/TungFlower_API_v1_DonHang_QuanTri.postman_collection.json` 
 Xác thực - quản trị, Xác thực - thành viên, Đặt hàng, Đơn hàng - thành viên, Đơn hàng - quản trị.
 Token được script tự lưu vào `admin_token` / `member_token` và gắn ở cấp thư mục (các request để *Inherit auth from parent*).
 
+## API tài khoản (bảng users)
+
+Bài tập: đăng ký, xem, sửa thông tin, đăng nhập/đăng xuất (thành viên và quản trị), đổi mật khẩu bằng OTP gửi về email.
+
+| Việc | Thành viên | Quản trị |
+|---|---|---|
+| Đăng ký | `POST /auth/register` | `POST /admin/register` (chỉ admin tạo) |
+| Đăng nhập | `POST /auth/login` | `POST /admin/login` |
+| Xem thông tin | `GET /me` | `GET /admin/me` |
+| Sửa thông tin | `PUT` hoặc `PATCH /me` | như thành viên |
+| Đổi mật khẩu | `POST /auth/password/otp` rồi `PUT /auth/password` | như thành viên, dùng token quản trị |
+| Đăng xuất | `POST /auth/logout` | `POST /admin/logout` |
+
+- `PUT /me` bắt buộc `name` và `phone`; `PATCH /me` chỉ sửa trường được gửi lên.
+- `email`, `role`, `status`, `password` gửi kèm `/me` hoặc `role` gửi khi đăng ký đều bị bỏ qua.
+
+### Đổi mật khẩu bằng OTP
+
+```http
+POST /api/v1/auth/password/otp
+{"current_password": "Member@123"}
+```
+
+```http
+PUT /api/v1/auth/password
+{"otp": "123456", "password": "MatKhauMoi@1", "password_confirmation": "MatKhauMoi@1"}
+```
+
+- Mã gồm 6 số, hiệu lực 10 phút, dùng một lần. Bảng `user_otps` chỉ lưu bản băm của mã.
+- Nhập sai 5 lần thì mã bị hủy. Gửi lại mã phải cách nhau 60 giây (sớm hơn nhận 429).
+- Đổi thành công thì token của các thiết bị khác bị thu hồi, token đang dùng vẫn giữ.
+
+### Gửi OTP về email thật (Gmail)
+
+Mặc định `MAIL_MAILER=log`: email không gửi đi mà ghi vào `storage/logs/laravel.log`. Khi `APP_ENV=local`, mã còn có trong
+trường `dev_otp` của phản hồi để thử bằng Postman (server production không trả trường này).
+
+Để gửi email thật, bật xác minh 2 bước cho Gmail, tạo **App Password** rồi sửa `.env`:
+
+```dotenv
+MAIL_MAILER=smtp
+MAIL_SCHEME=null
+MAIL_HOST=smtp.gmail.com
+MAIL_PORT=587
+MAIL_USERNAME=<gmail của bạn>
+MAIL_PASSWORD=<App Password 16 ký tự, viết liền>
+MAIL_FROM_ADDRESS=<gmail của bạn>
+```
+
+Chạy `php artisan config:clear` rồi khởi động lại `php artisan serve`. Không đưa file `.env` lên git.
+Tài khoản mẫu `@tungflower.vn` không có hộp thư thật: muốn nhận OTP thì đăng ký tài khoản mới bằng email thật của bạn.
+
+### Postman
+
+Import `docs/postman/TungFlower_API_v1_Users.postman_collection.json` rồi chạy lần lượt thư mục 1 → 3.
+
 ## Thử nhanh bằng curl
 
 ```bash
@@ -293,5 +351,5 @@ curl -s http://localhost:8000/api/v1/orders -H 'Accept: application/json' -H "Au
 - Trạng thái đơn, hóa đơn: `app/Models/Order.php`, `resources/views/invoices/order.blade.php`
 - Định dạng JSON: `app/Http/Resources/V1/`
 - Logic đặt / hủy đơn dùng chung với web: `app/Services/OrderPlacer.php`
-- Test: `tests/Feature/ApiV1Test.php`, `tests/Feature/Api/CatalogCrudTest.php`, `tests/Feature/Api/AdminAndOrderApiTest.php`
-- Postman: `docs/postman/TungFlower_API_v1_CRUD.postman_collection.json`, `docs/postman/TungFlower_API_v1_DonHang_QuanTri.postman_collection.json`
+- Test: `tests/Feature/ApiV1Test.php`, `tests/Feature/Api/CatalogCrudTest.php`, `tests/Feature/Api/AdminAndOrderApiTest.php`, `tests/Feature/Api/UserAccountApiTest.php`
+- Postman: `docs/postman/TungFlower_API_v1_CRUD.postman_collection.json`, `docs/postman/TungFlower_API_v1_DonHang_QuanTri.postman_collection.json`, `docs/postman/TungFlower_API_v1_Users.postman_collection.json`

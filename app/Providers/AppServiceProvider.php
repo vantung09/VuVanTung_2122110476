@@ -29,6 +29,8 @@ class AppServiceProvider extends ServiceProvider
         RateLimiter::for('api-v1-auth', fn (Request $request) => Limit::perMinute(10)->by($request->ip()));
         // Mỗi IP đặt tối đa 10 đơn/phút: chặn công cụ đặt đơn ảo làm hết tồn kho.
         RateLimiter::for('api-v1-orders', fn (Request $request) => Limit::perMinute(10)->by($request->ip()));
+        // Yêu cầu OTP: tối đa 5 lần/phút mỗi tài khoản, chặn dò mật khẩu hiện tại.
+        RateLimiter::for('api-v1-otp', fn (Request $request) => Limit::perMinute(5)->by($request->user()?->id ?: $request->ip()));
 
         if (
             $this->app->environment('production')

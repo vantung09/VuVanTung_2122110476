@@ -209,7 +209,11 @@ Route::prefix('v1')
         Route::middleware(['auth:sanctum', EnsureActiveToken::class])->group(function () {
             Route::get('/auth/me', [V1AuthController::class, 'me']);
             Route::post('/auth/logout', [V1AuthController::class, 'logout']);
-            Route::put('/me', [V1AuthController::class, 'updateProfile']);
+            Route::get('/me', [V1AuthController::class, 'me']);
+            Route::match(['put', 'patch'], '/me', [V1AuthController::class, 'updateProfile']);
+            // Đổi mật khẩu 2 bước, dùng chung cho token thành viên và quản trị.
+            Route::post('/auth/password/otp', [V1AuthController::class, 'sendPasswordOtp'])->middleware('throttle:api-v1-otp');
+            Route::put('/auth/password', [V1AuthController::class, 'changePassword']);
 
             // Đơn hàng của thành viên: token quản trị gọi vào đây nhận 403.
             Route::middleware('role:member')->group(function () {

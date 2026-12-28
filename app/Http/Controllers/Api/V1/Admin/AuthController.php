@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Api\V1\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Api\V1\AdminRegisterRequest;
+use App\Http\Requests\Api\V1\LoginRequest;
 use App\Http\Resources\V1\UserResource;
 use App\Models\User;
 use Illuminate\Http\JsonResponse;
@@ -18,17 +19,11 @@ class AuthController extends Controller
 {
     public const STAFF_ROLES = ['admin', 'editor', 'sale'];
 
-    public function login(Request $request): JsonResponse
+    public function login(LoginRequest $request): JsonResponse
     {
-        $v = $request->validate([
-            'email' => 'required|email',
-            'password' => 'required|string',
-        ], [
-            'email.required' => 'Vui lòng nhập email đăng nhập.',
-            'password.required' => 'Vui lòng nhập mật khẩu.',
-        ]);
+        $v = $request->validated();
 
-        $user = User::where('email', strtolower(trim($v['email'])))
+        $user = User::where('email', $v['email'])
             ->whereIn('role', self::STAFF_ROLES)
             ->first();
 
