@@ -81,13 +81,14 @@ class EcommerceSeeder extends Seeder
         ];
         $catMap = [];
         foreach ($catData as $i => [$slug, $name, $desc, $img, $feat]) {
-            $catMap[$slug] = Category::updateOrCreate(['slug' => $slug], [
+            $catMap[$slug] = Category::withTrashed()->updateOrCreate(['slug' => $slug], [
                 'name' => $name,
                 'description' => $desc,
                 'image' => $img,
                 'featured' => $feat,
                 'sort' => $i,
                 'active' => true,
+                'deleted_at' => null,
             ])->id;
         }
 

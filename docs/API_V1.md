@@ -49,6 +49,10 @@ API REST không trạng thái (stateless) cho ứng dụng di động React Nati
 | GET | `/admin/me` | 🔒 quản trị | Thông tin tài khoản quản trị |
 | POST | `/admin/logout` | 🔒 quản trị | Thu hồi token |
 | POST | `/admin/register` | 🔒 admin | Tạo tài khoản admin / editor / sale |
+| GET / POST / PUT / PATCH / DELETE | `/admin/categories`, `/admin/categories/{id}` | 🔒 quản trị | CRUD danh mục, giống `/categories` nhưng xem cũng cần token |
+| GET | `/admin/categories/trashed` | 🔒 quản trị | Danh mục đã xóa mềm |
+| PATCH | `/admin/categories/{id}/restore` | 🔒 quản trị | Khôi phục danh mục đã xóa mềm |
+| DELETE | `/admin/categories/{id}/force` | 🔒 quản trị | Xóa vĩnh viễn, chỉ với danh mục đã xóa mềm |
 | GET | `/admin/orders?keyword=&status=` | 🔒 quản trị | Danh sách đơn, tìm theo mã, tên, SĐT, email |
 | GET | `/admin/orders/{id}` | 🔒 quản trị | Chi tiết đơn, lịch sử ghi tên người thao tác |
 | PATCH | `/admin/orders/{id}/status` | 🔒 quản trị | Đổi trạng thái theo đúng thứ tự |
@@ -75,7 +79,8 @@ Bảng sản phẩm trong database là `bouquets` (model `Bouquet`), API đặt 
 
 `{bảng}` = `categories` | `brands` | `products`.
 
-- Khách chỉ thấy bản ghi đang bật (`active = true`); admin gửi kèm token thì thấy cả bản ghi đang ẩn và lọc được bằng `?active=0|1`.
+- Khách chỉ thấy bản ghi đang bật (`active = true`); admin gửi kèm token thì thấy cả bản ghi đang ẩn và lọc được bằng `?active=0|1` (với danh mục: cả editor và sale).
+- Xóa **danh mục** là xóa mềm (cột `deleted_at`): khôi phục được qua `/admin/categories/{id}/restore`. Danh mục đã xóa mềm vẫn giữ `slug`, muốn dùng lại slug đó thì khôi phục hoặc xóa vĩnh viễn. Thương hiệu và sản phẩm vẫn xóa hẳn.
 - `slug` không bắt buộc khi thêm mới: bỏ trống thì tự tạo từ `name` (trùng thì thêm `-2`, `-3`…). `sku` của sản phẩm bỏ trống thì tự sinh `TF-XXXXXX`.
 - Không xóa được danh mục / thương hiệu còn sản phẩm, và sản phẩm đã có trong đơn hàng hoặc phiếu kho (trả **422**); hãy sửa `active = false` để ẩn.
 - Sai dữ liệu trả **422** với thông báo tiếng Việt theo từng trường; không tìm thấy id trả **404**.
@@ -226,7 +231,7 @@ POST /api/v1/admin/login
 {"email": "admin@tungflower.vn", "password": "Admin@123"}
 ```
 
-Trả `token` (tên `admin-token`). Gửi `Authorization: Bearer <token>` cho mọi API quản trị, kể cả thêm/sửa/xóa
+Trả `token` (tên `admin-token`) và ghi thời điểm đăng nhập vào cột `last_login` (có trong `GET /admin/me`). Gửi `Authorization: Bearer <token>` cho mọi API quản trị, kể cả thêm/sửa/xóa
 danh mục, thương hiệu, sản phẩm. Route `login` nằm **ngoài** nhóm middleware; `me`, `logout`, `register` nằm **trong**.
 API quản trị mới chỉ cần đặt vào nhóm `['auth:sanctum', EnsureActiveToken::class, 'role:admin,editor,sale']`
 trong `routes/api.php` là tự động được bảo vệ. Tài khoản bị khóa thì token cũ cũng bị chặn ở mọi request (403).
@@ -267,8 +272,8 @@ Trong Postman bấm mũi tên cạnh nút **Send → Send and Download**.
 
 ### Postman
 
-Import `docs/postman/TungFlower_API_v1_DonHang_QuanTri.postman_collection.json` rồi chạy lần lượt thư mục 1 → 5:
-Xác thực - quản trị, Xác thực - thành viên, Đặt hàng, Đơn hàng - thành viên, Đơn hàng - quản trị.
+Import `docs/postman/TungFlower_API_v1_DonHang_QuanTri.postman_collection.json` rồi chạy lần lượt thư mục 1 → 6:
+Xác thực - quản trị, Xác thực - thành viên, Đặt hàng, Đơn hàng - thành viên, Danh mục - quản trị (xóa mềm), Đơn hàng - quản trị.
 Token được script tự lưu vào `admin_token` / `member_token` và gắn ở cấp thư mục (các request để *Inherit auth from parent*).
 
 ## API tài khoản (bảng users)

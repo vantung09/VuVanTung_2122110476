@@ -26,6 +26,7 @@ class CategoryResource extends JsonResource
             'products_count' => $this->whenCounted('bouquets'),
             'created_at' => $this->created_at?->toIso8601String(),
             'updated_at' => $this->updated_at?->toIso8601String(),
+            'deleted_at' => $this->when($this->trashed(), fn () => $this->deleted_at->toIso8601String()),
         ];
     }
 }

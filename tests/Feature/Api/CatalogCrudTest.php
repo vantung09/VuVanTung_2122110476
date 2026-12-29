@@ -68,7 +68,7 @@ class CatalogCrudTest extends TestCase
 
         // Xóa
         $this->deleteJson("/api/v1/categories/{$id}")->assertOk();
-        $this->assertDatabaseMissing('categories', ['id' => $id]);
+        $this->assertSoftDeleted('categories', ['id' => $id]);
         $this->getJson("/api/v1/categories/{$id}")->assertNotFound()->assertJsonPath('message', 'Không tìm thấy dữ liệu yêu cầu.');
     }
 

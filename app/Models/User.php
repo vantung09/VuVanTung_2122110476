@@ -14,6 +14,8 @@ class User extends Authenticatable
     /** @use HasFactory<UserFactory> */
     use HasApiTokens, HasFactory, Notifiable;
 
+    public const STAFF_ROLES = ['admin', 'editor', 'sale'];
+
     protected $fillable = [
         'name',
         'email',
@@ -22,6 +24,7 @@ class User extends Authenticatable
         'password',
         'role',
         'status',
+        'last_login',
     ];
 
     protected $hidden = [
@@ -37,7 +40,14 @@ class User extends Authenticatable
         return [
             'email_verified_at' => 'datetime',
             'password' => 'hashed',
+            'last_login' => 'datetime',
         ];
+    }
+
+    /** Tài khoản quản trị đang hoạt động: admin, editor hoặc sale. */
+    public function isStaff(): bool
+    {
+        return in_array($this->role, self::STAFF_ROLES, true) && $this->status === 'active';
     }
 
     public function isAdmin(): bool

@@ -21,15 +21,15 @@ class MemberAuthController extends Controller
     private const PASSWORD_RULES = ['string', 'min:7', 'regex:/[0-9]/', 'regex:/[^\p{L}\p{N}\s]/u', 'confirmed'];
 
     /** Số di động Việt Nam: 0/84/+84 + đầu số 3, 5, 7, 8, 9 + 8 chữ số. */
-    private const PHONE_RULES = ['required', 'string', 'regex:/^(\+?84|0)[35789][0-9]{8}$/'];
+    public const PHONE_RULES = ['required', 'string', 'regex:/^(\+?84|0)[35789][0-9]{8}$/'];
 
     private const PASSWORD_MIN_MESSAGE = 'Mật khẩu phải trên 6 ký tự.';
 
     private const PASSWORD_FORMAT_MESSAGE = 'Mật khẩu phải có ít nhất 1 chữ số và 1 ký tự đặc biệt (ví dụ: @, #, !).';
 
-    private const PHONE_MESSAGE = 'Số điện thoại phải là số di động Việt Nam gồm 10 chữ số (ví dụ: 0912345678).';
+    public const PHONE_MESSAGE = 'Số điện thoại phải là số di động Việt Nam gồm 10 chữ số (ví dụ: 0912345678).';
 
-    private const EMAIL_MESSAGE = 'Email chưa đúng định dạng (ví dụ: ten@gmail.com).';
+    public const EMAIL_MESSAGE = 'Email chưa đúng định dạng (ví dụ: ten@gmail.com).';
 
     public function me(Request $request): JsonResponse
     {

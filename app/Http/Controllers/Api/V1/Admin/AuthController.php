@@ -17,14 +17,12 @@ use Illuminate\Support\Facades\Hash;
  */
 class AuthController extends Controller
 {
-    public const STAFF_ROLES = ['admin', 'editor', 'sale'];
-
     public function login(LoginRequest $request): JsonResponse
     {
         $v = $request->validated();
 
         $user = User::where('email', $v['email'])
-            ->whereIn('role', self::STAFF_ROLES)
+            ->whereIn('role', User::STAFF_ROLES)
             ->first();
 
         // Khác thành viên: tài khoản thành viên đăng nhập ở đây cũng nhận 401.
@@ -35,6 +33,8 @@ class AuthController extends Controller
         if ($user->status !== 'active') {
             return response()->json(['message' => 'Tài khoản đã bị khóa.'], 403);
         }
+
+        $user->update(['last_login' => now()]);
 
         return response()->json([
             'message' => 'Đăng nhập quản trị thành công.',

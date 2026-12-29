@@ -8,7 +8,7 @@ use App\Models\Bouquet;
 use App\Models\Brand;
 use App\Models\Category;
 use App\Models\Stem;
-use Illuminate\Database\Eloquent\Model;
+use App\Support\Slug;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
@@ -58,7 +58,7 @@ class AdminCatalogController extends Controller
             'slug.unique' => 'Đường dẫn danh mục này đã tồn tại.',
         ]);
 
-        $slug = ! empty($v['slug']) ? Str::slug($v['slug']) : $this->uniqueSlug(Category::class, $v['name']);
+        $slug = ! empty($v['slug']) ? Str::slug($v['slug']) : Slug::unique(Category::class, $v['name']);
         $cat = Category::create([
             'name' => $v['name'],
             'slug' => $slug,
@@ -162,7 +162,7 @@ class AdminCatalogController extends Controller
             'name.required' => 'Tên thương hiệu / nguồn hoa không được để trống.',
         ]);
 
-        $slug = ! empty($v['slug']) ? Str::slug($v['slug']) : $this->uniqueSlug(Brand::class, $v['name']);
+        $slug = ! empty($v['slug']) ? Str::slug($v['slug']) : Slug::unique(Brand::class, $v['name']);
         $brand = Brand::create([
             'name' => $v['name'],
             'slug' => $slug,
@@ -296,7 +296,7 @@ class AdminCatalogController extends Controller
     {
         $v = $request->validate($this->productRules(), $this->productMessages());
 
-        $slug = ! empty($v['slug']) ? Str::slug($v['slug']) : $this->uniqueSlug(Bouquet::class, $v['name']);
+        $slug = ! empty($v['slug']) ? Str::slug($v['slug']) : Slug::unique(Bouquet::class, $v['name']);
         $salePrice = ! empty($v['sale_price']) ? (int) $v['sale_price'] : null;
         $composition = $this->normalizeComposition($v['stems'] ?? []);
 
@@ -397,7 +397,7 @@ class AdminCatalogController extends Controller
             'name' => 'required|string|max:140',
             'slug' => ['nullable', 'string', 'max:150', Rule::unique('bouquets', 'slug')->ignore($product?->id)],
             'sku' => 'nullable|string|max:40',
-            'category_id' => 'required|integer|exists:categories,id',
+            'category_id' => ['required', 'integer', Rule::exists('categories', 'id')->withoutTrashed()],
             'brand_id' => 'required|integer|exists:brands,id',
             'flowers' => 'nullable|required_without:stems|string|max:220',
             'stems' => 'nullable|array|max:40',
@@ -479,21 +479,5 @@ class AdminCatalogController extends Controller
             fn (array $row) => ['image' => CatalogController::img($row['image'], null)] + $row,
             $bouquet->compositionRows(),
         );
-    }
-
-    /**
-     * @param  class-string<Model>  $modelClass
-     */
-    private function uniqueSlug(string $modelClass, string $title): string
-    {
-        $base = Str::slug($title) ?: 'muc-'.strtolower(Str::random(5));
-        $slug = $base;
-        $i = 2;
-        while ($modelClass::where('slug', $slug)->exists()) {
-            $slug = "{$base}-{$i}";
-            $i++;
-        }
-
-        return $slug;
     }
 }

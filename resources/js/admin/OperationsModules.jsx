@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { apiFetch } from '../utils/api';
 import { formatVND } from '../utils/format';
+import { emailProps, phoneProps } from '../utils/validation';
 import { AdminPagination } from './CatalogModules';
 
 const NEXT_STATUSES = {
@@ -809,6 +810,9 @@ export function MembersModule({ onToast }) {
   const [status, setStatus] = useState('all');
   const [page, setPage] = useState(1);
   const [detail, setDetail] = useState(null);
+  const [editing, setEditing] = useState(null);
+  const [err, setErr] = useState('');
+  const [saving, setSaving] = useState(false);
 
   const load = useCallback(() => {
     const sp = new URLSearchParams({ q, status, page: String(page) });
@@ -828,6 +832,34 @@ export function MembersModule({ onToast }) {
       setDetail(res);
     } catch (err) {
       onToast(err.message);
+    }
+  };
+
+  const openEdit = (row) => {
+    setErr('');
+    setEditing({
+      id: row.id,
+      name: row.name || '',
+      email: row.email || '',
+      phone: row.phone || '',
+      address: row.address || '',
+    });
+  };
+
+  const handleSave = async (e) => {
+    e.preventDefault();
+    setErr('');
+    setSaving(true);
+    try {
+      const { id, ...body } = editing;
+      const res = await apiFetch(`/api/admin/members/${id}`, { method: 'PUT', body });
+      onToast(res.message);
+      setEditing(null);
+      load();
+    } catch (error) {
+      setErr(error.message);
+    } finally {
+      setSaving(false);
     }
   };
 
@@ -904,6 +936,9 @@ export function MembersModule({ onToast }) {
                     <button type="button" className="adm-btn adm-btn--outline adm-btn--sm" onClick={() => openDetail(r.id)}>
                       Chi tiết
                     </button>
+                    <button type="button" className="adm-btn adm-btn--outline adm-btn--sm" onClick={() => openEdit(r)}>
+                      Sửa
+                    </button>
                     <button type="button" className="adm-btn adm-btn--outline adm-btn--sm" onClick={() => handleToggleLock(r)}>
                       {r.status === 'locked' ? 'Mở khóa' : 'Khóa TK'}
                     </button>
@@ -919,6 +954,42 @@ export function MembersModule({ onToast }) {
       </div>
 
       <AdminPagination meta={meta} onPage={setPage} />
+
+      {editing && (
+        <div className="adm-modal-bg" onClick={() => setEditing(null)}>
+          <div className="adm-modal" onClick={(e) => e.stopPropagation()}>
+            <div className="adm-card-head">
+              <h3>Sửa thông tin thành viên</h3>
+              <button type="button" className="adm-btn adm-btn--outline adm-btn--sm" onClick={() => setEditing(null)}>✕</button>
+            </div>
+            {err && <div className="adm-err">{err}</div>}
+            <form className="adm-form" onSubmit={handleSave}>
+              <label className="adm-field">
+                <span>Họ và tên *</span>
+                <input type="text" required maxLength={100} className="adm-input" value={editing.name} onChange={(e) => setEditing({ ...editing, name: e.target.value })} />
+              </label>
+              <div className="adm-grid-2">
+                <label className="adm-field">
+                  <span>Email đăng nhập *</span>
+                  <input type="email" required maxLength={120} className="adm-input" {...emailProps} value={editing.email} onChange={(e) => setEditing({ ...editing, email: e.target.value })} />
+                </label>
+                <label className="adm-field">
+                  <span>Số điện thoại *</span>
+                  <input type="tel" required className="adm-input" {...phoneProps} value={editing.phone} onChange={(e) => setEditing({ ...editing, phone: e.target.value })} />
+                </label>
+              </div>
+              <label className="adm-field">
+                <span>Địa chỉ</span>
+                <input type="text" maxLength={220} className="adm-input" value={editing.address} onChange={(e) => setEditing({ ...editing, address: e.target.value })} />
+              </label>
+              <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '0.6rem' }}>
+                <button type="button" className="adm-btn adm-btn--outline" onClick={() => setEditing(null)}>Hủy</button>
+                <button type="submit" className="adm-btn adm-btn--gold" disabled={saving}>{saving ? 'Đang lưu...' : 'Lưu thay đổi'}</button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
 
       {detail && (
         <div className="adm-modal-bg" onClick={() => setDetail(null)}>

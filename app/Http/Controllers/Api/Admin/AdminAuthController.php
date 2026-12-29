@@ -37,6 +37,7 @@ class AdminAuthController extends Controller
             ]);
         }
 
+        $user->update(['last_login' => now()]);
         Auth::login($user, $request->boolean('remember'));
         $request->session()->regenerate();
 

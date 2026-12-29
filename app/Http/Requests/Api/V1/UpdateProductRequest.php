@@ -33,7 +33,7 @@ class UpdateProductRequest extends FormRequest
         $product = $this->route('product');
 
         return [
-            'category_id' => ['sometimes', 'required', 'integer', 'exists:categories,id'],
+            'category_id' => ['sometimes', 'required', 'integer', Rule::exists('categories', 'id')->withoutTrashed()],
             'brand_id' => ['sometimes', 'required', 'integer', 'exists:brands,id'],
             'name' => ['sometimes', 'required', 'string', 'max:140'],
             'slug' => ['sometimes', 'required', 'string', 'max:150', Rule::unique('bouquets', 'slug')->ignore($product)],

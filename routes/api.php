@@ -131,6 +131,7 @@ Route::prefix('admin')->middleware('admin')->group(function () {
     // Members
     Route::get('/members', [AdminOperationsController::class, 'members']);
     Route::get('/members/{member}', [AdminOperationsController::class, 'memberDetail']);
+    Route::put('/members/{member}', [AdminOperationsController::class, 'updateMember']);
     Route::patch('/members/{member}/toggle-lock', [AdminOperationsController::class, 'toggleMemberLock']);
     Route::delete('/members/{member}', [AdminOperationsController::class, 'destroyMember']);
 
@@ -185,6 +186,13 @@ Route::prefix('v1')
                 Route::post('/logout', [V1AdminAuthController::class, 'logout']);
                 Route::get('/me', [V1AdminAuthController::class, 'me']);
                 Route::post('/register', [V1AdminAuthController::class, 'register']);
+
+                // Danh mục: route cố định /trashed khai báo TRƯỚC apiResource,
+                // nếu không Laravel hiểu "trashed" là một id.
+                Route::get('/categories/trashed', [V1CategoryController::class, 'trashed']);
+                Route::patch('/categories/{id}/restore', [V1CategoryController::class, 'restore'])->whereNumber('id');
+                Route::delete('/categories/{id}/force', [V1CategoryController::class, 'forceDelete'])->whereNumber('id');
+                Route::apiResource('categories', V1CategoryController::class)->names('v1.admin.categories');
 
                 // Đơn hàng
                 Route::get('/orders', [V1AdminOrderController::class, 'index']);

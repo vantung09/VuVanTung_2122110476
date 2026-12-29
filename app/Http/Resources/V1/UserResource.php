@@ -21,6 +21,7 @@ class UserResource extends JsonResource
             'phone' => $this->phone,
             'address' => $this->address,
             'role' => $this->role,
+            'last_login' => $this->when($this->role !== 'member', fn () => $this->last_login?->toIso8601String()),
         ];
     }
 }

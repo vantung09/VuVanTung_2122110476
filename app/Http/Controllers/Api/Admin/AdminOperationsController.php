@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Api\Admin;
 
 use App\Http\Controllers\Api\CatalogController;
+use App\Http\Controllers\Api\MemberAuthController;
 use App\Http\Controllers\Api\OrderController;
 use App\Http\Controllers\Controller;
 use App\Models\Bouquet;
@@ -232,6 +233,45 @@ class AdminOperationsController extends Controller
                 'created_at' => $member->created_at?->format('H:i d/m/Y'),
             ],
             'orders' => $orders,
+        ]);
+    }
+
+    /** Sửa thông tin liên hệ. Vai trò, trạng thái và mật khẩu không đổi được ở đây. */
+    public function updateMember(Request $request, User $member): JsonResponse
+    {
+        if ($member->role !== 'member') {
+            return response()->json(['message' => 'Không tìm thấy thành viên.'], 404);
+        }
+
+        // Chuẩn hóa trước khi kiểm tra trùng: email luôn được lưu dạng chữ thường.
+        if (is_string($request->input('email'))) {
+            $request->merge(['email' => strtolower(trim($request->input('email')))]);
+        }
+
+        $v = $request->validate([
+            'name' => 'required|string|max:100',
+            'email' => ['required', 'email:filter', 'max:120', Rule::unique('users', 'email')->ignore($member->id)],
+            'phone' => MemberAuthController::PHONE_RULES,
+            'address' => 'nullable|string|max:220',
+        ], [
+            'name.required' => 'Vui lòng nhập họ và tên.',
+            'email.required' => 'Vui lòng nhập địa chỉ email.',
+            'email.email' => MemberAuthController::EMAIL_MESSAGE,
+            'email.unique' => 'Email này đã được dùng cho tài khoản khác.',
+            'phone.required' => 'Vui lòng nhập số điện thoại.',
+            'phone.regex' => MemberAuthController::PHONE_MESSAGE,
+        ]);
+
+        $member->update([
+            'name' => $v['name'],
+            'email' => $v['email'],
+            'phone' => $v['phone'],
+            'address' => $v['address'] ?? null,
+        ]);
+
+        return response()->json([
+            'message' => "Đã cập nhật thông tin thành viên \"{$member->name}\".",
+            'member' => $member->only(['id', 'name', 'email', 'phone', 'address', 'status']),
         ]);
     }
 
