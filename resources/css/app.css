@@ -3018,11 +3018,27 @@ body.is-auto .letterbox i {
 
 .ec-cart-row {
   display: grid;
-  grid-template-columns: 78px 1fr auto auto;
+  grid-template-columns: auto 78px 1fr auto auto;
   align-items: center;
   gap: 1rem;
   padding-bottom: 1rem;
   border-bottom: 1px solid var(--line-dark);
+}
+
+.ec-cart-all {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.7rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.ec-cart-check {
+  width: 20px;
+  height: 20px;
+  margin: 0;
+  accent-color: var(--gold-400);
+  cursor: pointer;
 }
 
 .ec-cart-thumb {
@@ -3620,6 +3636,12 @@ body.is-auto .letterbox i {
     grid-template-columns: 1fr;
   }
   .ec-cart-row {
-    grid-template-columns: 64px 1fr;
+    grid-template-columns: auto 64px 1fr;
+  }
+  .ec-cart-row > .ec-qty-box,
+  .ec-cart-row > .ec-cart-line-right {
+    grid-column: 3;
+    justify-self: start;
+    text-align: left;
   }
 }

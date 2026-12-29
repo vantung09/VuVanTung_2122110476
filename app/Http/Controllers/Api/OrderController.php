@@ -35,8 +35,11 @@ class OrderController extends Controller
 
     /**
      * Checkout from Cart (FUNC-ORDER-01 & FUNC-ORDER-02).
+     *
+     * `item_keys` limits the order to the cart lines the customer ticked; the rest stay in the cart.
+     * Without it the whole cart is ordered.
      */
-    public function checkout(Request $request, OrderPlacer $placer): JsonResponse
+    public function checkout(Request $request, OrderPlacer $placer, CartController $carts): JsonResponse
     {
         $v = $request->validate([
             'customer_name' => 'required|string|max:100',
@@ -49,7 +52,10 @@ class OrderController extends Controller
             'card_message' => 'nullable|string|max:200',
             'note' => 'nullable|string|max:500',
             'promo_code' => 'nullable|string|max:40',
+            'item_keys' => 'sometimes|array|min:1',
+            'item_keys.*' => 'string|max:64',
         ], [
+            'item_keys.min' => 'Vui lòng chọn ít nhất một sản phẩm để thanh toán.',
             'customer_name.required' => 'Vui lòng nhập họ tên người nhận.',
             'customer_phone.required' => 'Vui lòng nhập số điện thoại người nhận.',
             'customer_phone.regex' => 'Số điện thoại chưa đúng định dạng Việt Nam.',
@@ -57,13 +63,17 @@ class OrderController extends Controller
             'payment_method.required' => 'Vui lòng chọn phương thức thanh toán.',
         ]);
 
-        $order = $placer->place(
-            array_values($request->session()->get('cart', [])),
-            $v,
-            Auth::user(),
-        );
+        $cart = $request->session()->get('cart', []);
+        $selected = isset($v['item_keys']) ? array_intersect_key($cart, array_flip($v['item_keys'])) : $cart;
+        if (isset($v['item_keys']) && count($selected) !== count(array_unique($v['item_keys']))) {
+            throw ValidationException::withMessages([
+                'item_keys' => ['Có sản phẩm đã chọn không còn trong giỏ hàng. Vui lòng tải lại giỏ hàng.'],
+            ]);
+        }
 
-        $request->session()->forget('cart');
+        $order = $placer->place(array_values($selected), $v, Auth::user());
+
+        $request->session()->put('cart', array_diff_key($cart, $selected));
         Cache::forget(CatalogController::CACHE_KEY);
 
         return response()->json([
@@ -76,6 +86,7 @@ class OrderController extends Controller
             'status_label' => self::STATUS_LABELS[$order->status] ?? $order->status,
             'zalo' => 'https://zalo.me/'.config('shop.zalo'),
             'summary' => $this->summary($order),
+            'cart' => $carts->buildCartPayload($request),
         ], 201);
     }
 

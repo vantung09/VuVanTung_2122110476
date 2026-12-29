@@ -17,6 +17,19 @@ const PAYMENT_METHODS = [
   { id: 'vnpay', label: 'Cổng thanh toán VNPay QR', sub: 'Hỗ trợ thẻ ATM nội địa & Quốc tế' },
 ];
 
+// Cart lines the customer unticked. Kept for the browser tab so a reload between
+// the cart and the payment step does not silently select everything again.
+const UNSELECTED_KEY = 'tf_cart_unselected';
+
+function readUnselected() {
+  try {
+    const saved = JSON.parse(sessionStorage.getItem(UNSELECTED_KEY));
+    return Array.isArray(saved) ? saved : [];
+  } catch {
+    return [];
+  }
+}
+
 export default function CartCheckoutPage({
   mode = 'cart', // 'cart' | 'checkout'
   cart,
@@ -61,10 +74,28 @@ export default function CartCheckoutPage({
     }));
   }, [user]);
 
-  const items = cart?.items || [];
-  const subtotal = cart?.subtotal || 0;
+  const [unselected, setUnselected] = useState(readUnselected);
 
-  // Re-validate promo if cart subtotal changes
+  useEffect(() => {
+    try {
+      sessionStorage.setItem(UNSELECTED_KEY, JSON.stringify(unselected));
+    } catch {
+      // Storage blocked: the selection still works until the page is reloaded.
+    }
+  }, [unselected]);
+
+  const items = cart?.items || [];
+  const selectedItems = items.filter((it) => !unselected.includes(it.key));
+  const selectedQty = selectedItems.reduce((sum, it) => sum + it.quantity, 0);
+  const subtotal = selectedItems.reduce((sum, it) => sum + it.line_total, 0);
+  const allSelected = selectedItems.length === items.length;
+
+  const toggleItem = (key) =>
+    setUnselected((prev) => (prev.includes(key) ? prev.filter((k) => k !== key) : [...prev, key]));
+
+  const toggleAll = () => setUnselected(allSelected ? items.map((it) => it.key) : []);
+
+  // Re-validate promo if the selected subtotal changes
   useEffect(() => {
     if (!appliedPromo || subtotal <= 0) {
       if (subtotal <= 0) setAppliedPromo(null);
@@ -100,6 +131,7 @@ export default function CartCheckoutPage({
         method: 'DELETE',
       });
       onCartUpdated(res.cart);
+      setUnselected((prev) => prev.filter((k) => k !== key));
       onToast(res.message);
     } catch (err) {
       onToast(err.message);
@@ -111,6 +143,7 @@ export default function CartCheckoutPage({
     try {
       const res = await apiFetch('/api/cart', { method: 'DELETE' });
       onCartUpdated(res.cart);
+      setUnselected([]);
       setAppliedPromo(null);
       onToast(res.message);
     } catch (err) {
@@ -148,6 +181,10 @@ export default function CartCheckoutPage({
       onToast('Giỏ hàng đang trống.');
       return;
     }
+    if (selectedItems.length === 0) {
+      onToast('Vui lòng chọn ít nhất một sản phẩm để thanh toán.');
+      return;
+    }
     setSubmitting(true);
     try {
       const res = await apiFetch('/api/checkout', {
@@ -155,10 +192,11 @@ export default function CartCheckoutPage({
         body: {
           ...form,
           promo_code: appliedPromo?.code || undefined,
+          item_keys: selectedItems.map((it) => it.key),
         },
       });
       setOrderDone(res);
-      onCartUpdated({ items: [], subtotal: 0, total_qty: 0 });
+      onCartUpdated(res.cart);
       setAppliedPromo(null);
       onPetalBurst?.(26);
       onToast(`Đặt hàng thành công · Mã đơn ${res.code}`);
@@ -251,7 +289,7 @@ export default function CartCheckoutPage({
             <button
               type="button"
               className={`ec-tab ${mode === 'checkout' ? 'is-active' : ''}`}
-              disabled={items.length === 0}
+              disabled={selectedItems.length === 0}
               onClick={() => onNavigate('/thanh-toan', { skipScroll: true })}
             >
               2. Thông tin giao &amp; Thanh toán
@@ -278,7 +316,18 @@ export default function CartCheckoutPage({
               {mode === 'cart' ? (
                 <div className="ec-card-panel">
                   <div className="ec-panel-head">
-                    <h3>Danh sách sản phẩm ({items.length} mẫu)</h3>
+                    <label className="ec-cart-all">
+                      <input
+                        type="checkbox"
+                        className="ec-cart-check"
+                        checked={allSelected}
+                        ref={(el) => {
+                          if (el) el.indeterminate = !allSelected && selectedItems.length > 0;
+                        }}
+                        onChange={toggleAll}
+                      />
+                      <span>Chọn tất cả ({selectedItems.length}/{items.length} mẫu)</span>
+                    </label>
                     <button type="button" className="ec-text-danger" onClick={handleClearCart}>
                       Xóa toàn bộ giỏ
                     </button>
@@ -287,6 +336,13 @@ export default function CartCheckoutPage({
                   <div className="ec-cart-list">
                     {items.map((it) => (
                       <div key={it.key} className="ec-cart-row">
+                        <input
+                          type="checkbox"
+                          className="ec-cart-check"
+                          aria-label={`Chọn ${it.name} để thanh toán`}
+                          checked={!unselected.includes(it.key)}
+                          onChange={() => toggleItem(it.key)}
+                        />
                         <img src={it.image} alt={it.name} className="ec-cart-thumb" loading="lazy" decoding="async" />
                         <div className="ec-cart-info">
                           {it.slug ? (
@@ -562,7 +618,7 @@ export default function CartCheckoutPage({
                 <h3>Tóm tắt thanh toán</h3>
                 <div className="ec-sum-rows">
                   <div className="ec-sum-row">
-                    <span>Tạm tính ({cart.total_qty} sản phẩm)</span>
+                    <span>Tạm tính ({selectedQty} sản phẩm đã chọn)</span>
                     <b>{formatVND(subtotal)}</b>
                   </div>
                   <div className="ec-sum-row">
@@ -585,16 +641,17 @@ export default function CartCheckoutPage({
                   <button
                     type="button"
                     className="btn btn--gold ec-w-full"
+                    disabled={selectedItems.length === 0}
                     onClick={() => onNavigate('/thanh-toan')}
                   >
-                    Tiến hành thanh toán →
+                    {selectedItems.length === 0 ? 'Chưa chọn sản phẩm' : `Thanh toán (${selectedQty}) →`}
                   </button>
                 ) : (
                   <button
                     type="submit"
                     form="checkoutForm"
                     className="btn btn--gold ec-w-full"
-                    disabled={submitting}
+                    disabled={submitting || selectedItems.length === 0}
                   >
                     {submitting ? 'Đang xử lý đơn hàng...' : `Xác nhận đặt hoa · ${formatVND(finalTotal)}`}
                   </button>
