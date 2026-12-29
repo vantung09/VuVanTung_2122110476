@@ -4,7 +4,7 @@ import SearchForm from "@/components/admin/SearchForm";
 import Table from "@/components/admin/Table";
 import ProductThumb from "@/components/shop/ProductThumb";
 import Pagination from "@/components/ui/Pagination";
-import StatusBadge from "@/components/ui/StatusBadge";
+import StatusBadge from "@/components/admin/StatusBadge";
 import { getCategoryName, products } from "@/data/mock";
 import { formatPrice } from "@/lib/format";
 import { paginate } from "@/lib/paginate";

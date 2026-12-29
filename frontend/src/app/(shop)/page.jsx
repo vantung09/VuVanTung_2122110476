@@ -1,9 +1,7 @@
 import Image from "next/image";
 import Link from "next/link";
-import PostCard from "@/components/shop/PostCard";
 import ProductGrid from "@/components/shop/ProductGrid";
 import { banners, categories } from "@/data/mock";
-import { publishedPosts } from "@/lib/posts";
 import { visibleProducts } from "@/lib/products";
 
 export default function HomePage() {
@@ -13,7 +11,6 @@ export default function HomePage() {
   // "Nổi bật": bán chạy nhất; "Mới về": id lớn nhất.
   const featured = [...all].sort((a, b) => b.sold_count - a.sold_count).slice(0, 8);
   const newest = [...all].sort((a, b) => b.id - a.id).slice(0, 4);
-  const latestPosts = publishedPosts().slice(0, 3);
 
   return (
     <div className="space-y-10">
@@ -66,20 +63,6 @@ export default function HomePage() {
           </Link>
         </div>
         <ProductGrid products={newest} />
-      </section>
-
-      <section>
-        <div className="mb-4 flex items-baseline justify-between">
-          <h2 className="text-xl font-semibold">Tin tức mới</h2>
-          <Link href="/posts" className="text-sm text-brand hover:underline">
-            Xem tất cả
-          </Link>
-        </div>
-        <div className="grid gap-6 md:grid-cols-3">
-          {latestPosts.map((p) => (
-            <PostCard key={p.id} post={p} />
-          ))}
-        </div>
       </section>
     </div>
   );

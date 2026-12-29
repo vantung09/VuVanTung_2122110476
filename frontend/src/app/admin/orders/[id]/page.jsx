@@ -4,7 +4,7 @@ import PageHeader from "@/components/admin/PageHeader";
 import Table from "@/components/admin/Table";
 import DemoForm from "@/components/ui/DemoForm";
 import Field from "@/components/ui/Field";
-import StatusBadge from "@/components/ui/StatusBadge";
+import StatusBadge from "@/components/admin/StatusBadge";
 import { getOrderItems, ORDER_STATUS, orders, PAYMENT_METHODS } from "@/data/mock";
 import { formatDate, formatDateTime, formatPrice } from "@/lib/format";
 

@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import DemoForm from "@/components/ui/DemoForm";
-import StatusBadge from "@/components/ui/StatusBadge";
+import StatusBadge from "@/components/admin/StatusBadge";
 import { getOrderItems, members, orders, PAYMENT_METHODS } from "@/data/mock";
 import { formatDateTime, formatPrice } from "@/lib/format";
 

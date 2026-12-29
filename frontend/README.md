@@ -30,7 +30,7 @@ src/
 │  ├─ globals.css           Tailwind 4 (@theme màu brand) + lớp .input .btn .btn-outline
 │  ├─ (shop)/               Route group: các trang khách hàng, có Header/Footer, không hiện trên URL
 │  │  ├─ page.jsx           /                  Trang chủ: banner, danh mục, bán chạy, mới về
-│  │  ├─ products/          /products          Lọc ?q= &category= &brand= &price= &sale=1 &sort= + phân trang
+│  │  ├─ products/          /products          Lọc ?q= &category= &brand= &price= &sort= + phân trang
 │  │  │  └─ [slug]/         /products/<slug>   Chi tiết + sản phẩm liên quan
 │  │  ├─ cart/  checkout/  checkout/success/
 │  │  ├─ login/  register/  forgot-password/  reset-password/
@@ -44,11 +44,11 @@ src/
 │     ├─ users/  users/[id]/  promotions/  stock/
 │     ├─ post-categories/  posts/  pages/  menus/  banners/  contacts/  settings/
 ├─ components/
-│  ├─ ui/       Dùng chung: Pagination, DemoForm, Field, StatusBadge
-│  ├─ shop/     Header, SearchBox, Footer, ProductThumb, ProductCard, ProductGrid, FilterSidebar, PostCard
-│  └─ admin/    AdminShell, Sidebar, Topbar, PageHeader, StatCard, Table, SearchForm, ProductForm
+│  ├─ ui/       Dùng chung: Pagination, DemoForm, Field
+│  ├─ shop/     Header, SearchBox, Footer, ProductThumb, ProductCard, ProductGrid, FilterSidebar
+│  └─ admin/    AdminShell, Sidebar, Topbar, PageHeader, StatCard, StatusBadge, Table, SearchForm, ProductForm
 ├─ data/mock.js  Dữ liệu mẫu + hàm tìm nhanh (getProductBySlug, getCartLines, getOrderItems...)
-└─ lib/          format.js (tiền, ngày), paginate.js ({ data, meta } như API Laravel), products.js (lọc), posts.js (bài đã đăng)
+└─ lib/          format.js (tiền, ngày), paginate.js ({ data, meta } như API Laravel), products.js (lọc)
 ```
 
 ## Khác so với đồ án mẫu

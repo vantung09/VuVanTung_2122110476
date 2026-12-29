@@ -15,8 +15,7 @@ export default function DemoForm({ children, className = "", message = "Đã ghi
   return (
     <form onSubmit={handleSubmit} className={className}>
       {done && (
-        // col-span-full: form dùng lưới (grid) thì dòng thông báo chiếm trọn một hàng, không đẩy lệch các ô nhập.
-        <p role="status" className="col-span-full mb-4 rounded-md border border-green-200 bg-green-50 px-3 py-2 text-sm text-green-700">
+        <p role="status" className="mb-4 rounded-md border border-green-200 bg-green-50 px-3 py-2 text-sm text-green-700">
           {message}
         </p>
       )}

@@ -3,7 +3,7 @@ import PageHeader from "@/components/admin/PageHeader";
 import SearchForm from "@/components/admin/SearchForm";
 import Table from "@/components/admin/Table";
 import Pagination from "@/components/ui/Pagination";
-import StatusBadge from "@/components/ui/StatusBadge";
+import StatusBadge from "@/components/admin/StatusBadge";
 import { ORDER_STATUS, orders } from "@/data/mock";
 import { formatDateTime, formatPrice } from "@/lib/format";
 import { paginate } from "@/lib/paginate";

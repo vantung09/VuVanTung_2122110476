@@ -3,7 +3,7 @@ import { notFound } from "next/navigation";
 import PageHeader from "@/components/admin/PageHeader";
 import StatCard from "@/components/admin/StatCard";
 import Table from "@/components/admin/Table";
-import StatusBadge from "@/components/ui/StatusBadge";
+import StatusBadge from "@/components/admin/StatusBadge";
 import { members, orders } from "@/data/mock";
 import { formatDate, formatDateTime, formatPrice } from "@/lib/format";
 

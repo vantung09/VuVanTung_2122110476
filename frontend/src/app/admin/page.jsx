@@ -1,7 +1,7 @@
 import Link from "next/link";
 import StatCard from "@/components/admin/StatCard";
 import Table from "@/components/admin/Table";
-import StatusBadge from "@/components/ui/StatusBadge";
+import StatusBadge from "@/components/admin/StatusBadge";
 import { contacts, members, orders, products } from "@/data/mock";
 import { formatDateTime, formatPrice } from "@/lib/format";
 

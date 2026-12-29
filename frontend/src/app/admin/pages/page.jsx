@@ -1,7 +1,7 @@
 import Link from "next/link";
 import PageHeader from "@/components/admin/PageHeader";
 import Table from "@/components/admin/Table";
-import StatusBadge from "@/components/ui/StatusBadge";
+import StatusBadge from "@/components/admin/StatusBadge";
 import { pages } from "@/data/mock";
 
 export const metadata = { title: "Trang đơn" };

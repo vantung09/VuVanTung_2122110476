@@ -2,7 +2,7 @@ import Link from "next/link";
 import PageHeader from "@/components/admin/PageHeader";
 import SearchForm from "@/components/admin/SearchForm";
 import Table from "@/components/admin/Table";
-import StatusBadge from "@/components/ui/StatusBadge";
+import StatusBadge from "@/components/admin/StatusBadge";
 import { members, orders } from "@/data/mock";
 import { formatDate } from "@/lib/format";
 

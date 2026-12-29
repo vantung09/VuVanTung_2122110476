@@ -1,5 +1,5 @@
 import Link from "next/link";
-import StatusBadge from "@/components/ui/StatusBadge";
+import StatusBadge from "@/components/admin/StatusBadge";
 import { members, orders } from "@/data/mock";
 import { formatDate, formatPrice } from "@/lib/format";
 

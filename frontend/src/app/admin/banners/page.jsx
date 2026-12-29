@@ -4,7 +4,7 @@ import PageHeader from "@/components/admin/PageHeader";
 import Table from "@/components/admin/Table";
 import DemoForm from "@/components/ui/DemoForm";
 import Field from "@/components/ui/Field";
-import StatusBadge from "@/components/ui/StatusBadge";
+import StatusBadge from "@/components/admin/StatusBadge";
 import { banners } from "@/data/mock";
 
 export const metadata = { title: "Banner" };
