@@ -6,6 +6,10 @@ use Illuminate\Mail\Mailable;
 use Illuminate\Mail\Mailables\Content;
 use Illuminate\Mail\Mailables\Envelope;
 
+/**
+ * Email chứa mã OTP đổi mật khẩu, gửi từ AuthController::sendPasswordOtp().
+ * Nội dung: resources/views/emails/change-password-otp (bản HTML) và -text (bản chữ thường).
+ */
 class ChangePasswordOtpMail extends Mailable
 {
     public function __construct(

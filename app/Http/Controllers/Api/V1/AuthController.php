@@ -84,13 +84,19 @@ class AuthController extends Controller
         return response()->json(['message' => 'Đã đăng xuất.']);
     }
 
-    /** Đổi mật khẩu, bước 1: gửi mã OTP về email của tài khoản đang đăng nhập. */
+    /**
+     * Đổi mật khẩu, bước 1: gửi mã OTP về email của tài khoản đang đăng nhập.
+     *
+     * Trước khi vào đây request đã qua: Bearer Token (sai: 401), giới hạn 5 lần/phút (quá: 429)
+     * và SendPasswordOtpRequest kiểm tra mật khẩu hiện tại (sai: 422).
+     */
     public function sendPasswordOtp(SendPasswordOtpRequest $request): JsonResponse
     {
         /** @var User $user */
         $user = $request->user();
         $key = ['user_id' => $user->id, 'purpose' => UserOtp::CHANGE_PASSWORD];
 
+        // 1. Mã trước vừa gửi chưa đủ 60 giây: từ chối và báo số giây còn phải chờ.
         $wait = UserOtp::where($key)->first()?->secondsUntilResend() ?? 0;
         if ($wait > 0) {
             return response()
@@ -98,7 +104,10 @@ class AuthController extends Controller
                 ->header('Retry-After', (string) $wait);
         }
 
+        // 2. Tạo mã 6 số. random_int khó đoán hơn rand; str_pad giữ số 0 ở đầu (vd 004217).
         $code = str_pad((string) random_int(0, 999999), 6, '0', STR_PAD_LEFT);
+
+        // 3. Bỏ mã cũ, lưu mã mới. Chỉ lưu bản băm: lộ cơ sở dữ liệu cũng không đọc được mã.
         UserOtp::where($key)->delete();
         $otp = UserOtp::create($key + [
             'code_hash' => Hash::make($code),
@@ -106,6 +115,7 @@ class AuthController extends Controller
             'expires_at' => now()->addMinutes(UserOtp::VALID_MINUTES),
         ]);
 
+        // 4. Gửi mã gốc qua email, nơi duy nhất người dùng nhìn thấy mã.
         try {
             Mail::to($user->email)->send(new ChangePasswordOtpMail($user->name, $code, UserOtp::VALID_MINUTES));
         } catch (Throwable $exception) {
@@ -115,6 +125,7 @@ class AuthController extends Controller
             return response()->json(['message' => 'Chưa gửi được email, vui lòng thử lại sau ít phút.'], 503);
         }
 
+        // 5. Báo đã gửi. Trên máy chủ thật, phản hồi không chứa mã.
         $body = ['message' => "Đã gửi mã OTP tới {$user->email} (hiệu lực ".UserOtp::VALID_MINUTES.' phút). Kiểm tra cả hộp thư Spam.'];
         if (app()->environment('local', 'testing')) {
             $body['dev_otp'] = $code; // chỉ có trên máy lập trình, để thử bằng Postman
@@ -123,7 +134,12 @@ class AuthController extends Controller
         return response()->json($body);
     }
 
-    /** Đổi mật khẩu, bước 2: kiểm tra OTP rồi lưu mật khẩu mới. */
+    /**
+     * Đổi mật khẩu, bước 2: kiểm tra OTP rồi lưu mật khẩu mới.
+     *
+     * ChangePasswordRequest đã kiểm tra trước: mã đủ 6 số, mật khẩu mới từ 6 ký tự,
+     * xác nhận khớp và khác mật khẩu hiện tại.
+     */
     public function changePassword(ChangePasswordRequest $request): JsonResponse
     {
         /** @var User $user */
@@ -132,11 +148,14 @@ class AuthController extends Controller
 
         // Trả lỗi ra ngoài thay vì throw bên trong: throw sẽ rollback luôn số lần nhập sai.
         $error = DB::transaction(function () use ($user, $v): ?string {
+            // 1. Lấy mã của tài khoản này. lockForUpdate khóa dòng dữ liệu để nhiều request
+            //    gửi cùng lúc không vượt được giới hạn 5 lần nhập sai (MySQL; SQLite bỏ qua lệnh này).
             $otp = UserOtp::where('user_id', $user->id)
                 ->where('purpose', UserOtp::CHANGE_PASSWORD)
                 ->lockForUpdate()
                 ->first();
 
+            // 2. Loại các trường hợp mã không còn dùng được: chưa xin, đã khóa, hết hạn.
             if (! $otp) {
                 return 'Bạn chưa yêu cầu mã OTP.';
             }
@@ -146,6 +165,8 @@ class AuthController extends Controller
             if ($otp->expires_at->isPast()) {
                 return 'Mã OTP đã hết hạn, vui lòng yêu cầu mã mới.';
             }
+
+            // 3. So mã người dùng nhập với bản băm. Sai thì cộng một lần sai và báo số lần còn lại.
             if (! Hash::check($v['otp'], $otp->code_hash)) {
                 // Không đổi updated_at: thời gian chờ gửi lại tính từ lúc gửi mã.
                 UserOtp::withoutTimestamps(fn () => $otp->increment('attempts'));
@@ -156,6 +177,7 @@ class AuthController extends Controller
                     : 'Bạn đã nhập sai quá nhiều lần, vui lòng yêu cầu mã mới.';
             }
 
+            // 4. Đúng mã: lưu mật khẩu mới, hủy mã, đăng xuất thiết bị khác.
             $user->update(['password' => $v['password']]); // cast 'hashed' tự băm
             $otp->delete(); // mỗi mã chỉ dùng một lần
             // Đăng xuất các thiết bị khác, giữ lại token đang dùng.

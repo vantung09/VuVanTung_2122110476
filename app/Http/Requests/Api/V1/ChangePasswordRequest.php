@@ -22,8 +22,10 @@ class ChangePasswordRequest extends FormRequest
     public function rules(): array
     {
         return [
+            // Ở đây chỉ kiểm tra dạng 6 chữ số; mã đúng hay sai do changePassword() xét.
             'otp' => 'required|digits:6',
             'password' => [
+                // confirmed: phải gửi kèm password_confirmation giống hệt password.
                 'required', 'string', 'min:6', 'confirmed',
                 function (string $attribute, mixed $value, Closure $fail): void {
                     if (is_string($value) && Hash::check($value, $this->user()->password)) {

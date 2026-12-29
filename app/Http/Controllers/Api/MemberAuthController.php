@@ -129,6 +129,10 @@ class MemberAuthController extends Controller
         ]);
     }
 
+    /**
+     * Quên mật khẩu trên web, bước 1: nhập email để nhận mã khôi phục 6 số.
+     * Người dùng chưa đăng nhập nên mã gắn với email, lưu ở bảng password_reset_tokens.
+     */
     public function forgotPassword(Request $request): JsonResponse
     {
         $v = $request->validate([
@@ -146,6 +150,7 @@ class MemberAuthController extends Controller
             ]);
         }
 
+        // Mỗi email chỉ có một mã: xin lại thì mã mới thay mã cũ. Chỉ lưu bản băm.
         $code = (string) random_int(100000, 999999);
         DB::table('password_reset_tokens')->updateOrInsert(
             ['email' => $email],
@@ -170,6 +175,7 @@ class MemberAuthController extends Controller
         ]);
     }
 
+    /** Quên mật khẩu trên web, bước 2: kiểm tra mã trong email rồi đặt mật khẩu mới. */
     public function resetPassword(Request $request): JsonResponse
     {
         $v = $request->validate([
@@ -186,12 +192,14 @@ class MemberAuthController extends Controller
         $email = strtolower(trim($v['email']));
         $row = DB::table('password_reset_tokens')->where('email', $email)->first();
 
+        // Chưa xin mã, hoặc mã nhập vào không khớp bản băm đã lưu.
         if (! $row || ! Hash::check(trim($v['token']), $row->token)) {
             throw ValidationException::withMessages([
                 'token' => ['Mã khôi phục không hợp lệ.'],
             ]);
         }
 
+        // Mã chỉ có hiệu lực 30 phút kể từ lúc gửi.
         if ($row->created_at && Carbon::parse($row->created_at)->addMinutes(30)->isPast()) {
             throw ValidationException::withMessages([
                 'token' => ['Mã khôi phục đã hết hạn, vui lòng yêu cầu mã mới.'],
@@ -200,6 +208,7 @@ class MemberAuthController extends Controller
 
         $user = User::where('email', $email)->firstOrFail();
         $user->update(['password' => Hash::make($v['password'])]);
+        // Xóa mã để không dùng lại được lần hai.
         DB::table('password_reset_tokens')->where('email', $email)->delete();
 
         return response()->json([

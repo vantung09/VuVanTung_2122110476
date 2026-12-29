@@ -20,6 +20,8 @@ class SendPasswordOtpRequest extends FormRequest
     public function rules(): array
     {
         return [
+            // current_password:sanctum so với mật khẩu của chủ token đang gửi request.
+            // Nhờ vậy người chỉ lấy được token, không biết mật khẩu, không xin được mã.
             'current_password' => 'required|string|current_password:sanctum',
         ];
     }
