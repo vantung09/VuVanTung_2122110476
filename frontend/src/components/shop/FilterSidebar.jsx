@@ -73,6 +73,11 @@ export default function FilterSidebar({ query }) {
         </select>
       </div>
 
+      {/* Không tích thì trình duyệt không gửi tham số sale lên URL */}
+      <label className="flex items-center gap-2">
+        <input type="checkbox" name="sale" value="1" defaultChecked={query.sale === "1"} /> Chỉ hiện sản phẩm đang giảm giá
+      </label>
+
       <div className="flex gap-2">
         <button className="btn flex-1">Lọc</button>
         <Link href="/products" className="btn-outline">

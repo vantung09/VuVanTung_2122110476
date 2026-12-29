@@ -17,8 +17,11 @@ const GROUPS = [
     { href: "/admin/stock", label: "Nhập / xuất kho" },
   ] },
   { title: "Nội dung", items: [
+    { href: "/admin/post-categories", label: "Chủ đề bài viết" },
     { href: "/admin/posts", label: "Bài viết" },
+    { href: "/admin/pages", label: "Trang đơn" },
     { href: "/admin/menus", label: "Menu" },
+    { href: "/admin/banners", label: "Banner" },
     { href: "/admin/contacts", label: "Liên hệ" },
   ] },
   { title: "Hệ thống", items: [{ href: "/admin/settings", label: "Cài đặt" }] },

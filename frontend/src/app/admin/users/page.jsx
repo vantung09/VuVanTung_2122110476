@@ -1,3 +1,4 @@
+import Link from "next/link";
 import PageHeader from "@/components/admin/PageHeader";
 import SearchForm from "@/components/admin/SearchForm";
 import Table from "@/components/admin/Table";
@@ -21,7 +22,7 @@ export default async function UsersPage({ searchParams }) {
           const active = m.status === "active";
           return (
             <tr key={m.id}>
-              <td className="font-medium">{m.name}</td>
+              <td><Link href={`/admin/users/${m.id}`} className="font-medium text-brand hover:underline">{m.name}</Link></td>
               <td>{m.email}</td>
               <td>{m.phone}</td>
               <td>{orders.filter((o) => o.user_id === m.id).length}</td>

@@ -6,7 +6,7 @@ export function visibleProducts() {
   return products.filter((p) => p.active && activeCategoryIds.includes(p.category_id));
 }
 
-// Lọc theo tham số URL: q, category, brand, price, sort (giống ?q=&category=&brand=&price=&sort= của API).
+// Lọc theo tham số URL: q, category, brand, price, sale, sort (giống ?q=&category=&brand=&price=&sort= của API).
 export function filterProducts(query = {}) {
   let list = visibleProducts();
 
@@ -28,6 +28,11 @@ export function filterProducts(query = {}) {
       const price = effectivePrice(p);
       return (min === null || price >= min) && (max === null || price <= max);
     });
+  }
+
+  // ?sale=1: chỉ lấy sản phẩm đang giảm giá
+  if (query.sale === "1") {
+    list = list.filter((p) => p.sale_price !== null && p.sale_price < p.price);
   }
 
   const sorted = [...list];

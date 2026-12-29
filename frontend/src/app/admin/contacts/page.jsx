@@ -1,5 +1,5 @@
-import Link from "next/link";
 import PageHeader from "@/components/admin/PageHeader";
+import SearchForm from "@/components/admin/SearchForm";
 import Table from "@/components/admin/Table";
 import { contacts } from "@/data/mock";
 import { formatDateTime } from "@/lib/format";
@@ -9,17 +9,21 @@ export const metadata = { title: "Liên hệ" };
 const FILTERS = { "": "Tất cả", new: "Chưa xử lý", replied: "Đã phản hồi" };
 
 export default async function ContactsPage({ searchParams }) {
-  const { status = "" } = await searchParams;
-  const list = contacts.filter((c) => !status || c.status === status).sort((a, b) => b.created_at.localeCompare(a.created_at));
+  const { q = "", status = "" } = await searchParams;
+  const k = q.toLowerCase().trim();
+  const list = contacts
+    .filter((c) => !status || c.status === status)
+    .filter((c) => !k || [c.name, c.email, c.subject].some((v) => v?.toLowerCase().includes(k)))
+    .sort((a, b) => b.created_at.localeCompare(a.created_at));
 
   return (
     <div>
       <PageHeader title="Liên hệ" />
-      <div className="mb-4 flex gap-2">
-        {Object.entries(FILTERS).map(([value, label]) => (
-          <Link key={value} href={value ? `/admin/contacts?status=${value}` : "/admin/contacts"} className={value === status ? "btn" : "btn-outline"}>{label}</Link>
-        ))}
-      </div>
+      <SearchForm action="/admin/contacts" defaultValue={q} placeholder="Tên, email, chủ đề">
+        <select name="status" defaultValue={status} className="input w-44">
+          {Object.entries(FILTERS).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+        </select>
+      </SearchForm>
       <Table columns={["Người gửi", "Chủ đề", "Nội dung", "Ngày gửi", "Trạng thái"]}>
         {list.map((c) => (
           <tr key={c.id}>

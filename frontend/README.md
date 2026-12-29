@@ -30,7 +30,7 @@ src/
 │  ├─ globals.css           Tailwind 4 (@theme màu brand) + lớp .input .btn .btn-outline
 │  ├─ (shop)/               Route group: các trang khách hàng, có Header/Footer, không hiện trên URL
 │  │  ├─ page.jsx           /                  Trang chủ: banner, danh mục, bán chạy, mới về
-│  │  ├─ products/          /products          Lọc ?q= &category= &brand= &price= &sort= + phân trang
+│  │  ├─ products/          /products          Lọc ?q= &category= &brand= &price= &sale=1 &sort= + phân trang
 │  │  │  └─ [slug]/         /products/<slug>   Chi tiết + sản phẩm liên quan
 │  │  ├─ cart/  checkout/  checkout/success/
 │  │  ├─ login/  register/  forgot-password/  reset-password/
@@ -38,16 +38,17 @@ src/
 │  │  ├─ posts/  posts/[slug]/  pages/[slug]/  contact/
 │  └─ admin/                /admin/...  (Sidebar + Topbar, trừ /admin/login)
 │     ├─ page.jsx           Tổng quan: doanh thu, đơn chờ, đơn gần đây
-│     ├─ products/  products/new/  products/[id]/edit/
+│     ├─ products/  products/create/  products/[id]/edit/
 │     ├─ categories/  brands/      Form + bảng cùng trang, ?edit=<id>
 │     ├─ orders/  orders/[id]/     Lọc trạng thái, đổi trạng thái theo thứ tự
-│     ├─ users/  promotions/  menus/  posts/  contacts/  settings/  stock/
+│     ├─ users/  users/[id]/  promotions/  stock/
+│     ├─ post-categories/  posts/  pages/  menus/  banners/  contacts/  settings/
 ├─ components/
 │  ├─ ui/       Dùng chung: Pagination, DemoForm, Field, StatusBadge
-│  ├─ shop/     Header, SearchBox, Footer, ProductThumb, ProductCard, ProductGrid, FilterSidebar
+│  ├─ shop/     Header, SearchBox, Footer, ProductThumb, ProductCard, ProductGrid, FilterSidebar, PostCard
 │  └─ admin/    AdminShell, Sidebar, Topbar, PageHeader, StatCard, Table, SearchForm, ProductForm
 ├─ data/mock.js  Dữ liệu mẫu + hàm tìm nhanh (getProductBySlug, getCartLines, getOrderItems...)
-└─ lib/          format.js (tiền, ngày), paginate.js ({ data, meta } như API Laravel), products.js (lọc)
+└─ lib/          format.js (tiền, ngày), paginate.js ({ data, meta } như API Laravel), products.js (lọc), posts.js (bài đã đăng)
 ```
 
 ## Khác so với đồ án mẫu
