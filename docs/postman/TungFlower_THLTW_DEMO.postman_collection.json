@@ -43,8 +43,16 @@
               }
             },
             "auth": {
-              "type": "noauth"
-            }
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{member_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "Đăng ký không cần token. Token nhận về tự lưu vào member_token và hiện ở tab Authorization."
           },
           "event": [
             {
@@ -63,7 +71,9 @@
                 "type": "text/javascript",
                 "exec": [
                   "pm.test('Thành công (201)', () => pm.response.to.have.status(201));",
-                  "pm.test('Có token', () => pm.expect(pm.response.json().token).to.be.a('string'));"
+                  "pm.test('Có token', () => pm.expect(pm.response.json().token).to.be.a('string'));",
+                  "// Lưu token để tab Authorization của các request thành viên tự hiện",
+                  "if (pm.response.code < 300) pm.collectionVariables.set('member_token', pm.response.json().token);"
                 ]
               }
             }
@@ -103,9 +113,16 @@
               }
             },
             "auth": {
-              "type": "noauth"
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{member_token}}",
+                  "type": "string"
+                }
+              ]
             },
-            "description": "Token tự lưu vào member_token."
+            "description": "Token tự lưu vào member_token và hiện ở tab Authorization."
           },
           "event": [
             {
@@ -358,9 +375,16 @@
               }
             },
             "auth": {
-              "type": "noauth"
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{admin_token}}",
+                  "type": "string"
+                }
+              ]
             },
-            "description": "Token tự lưu vào admin_token."
+            "description": "Token tự lưu vào admin_token và hiện ở tab Authorization."
           },
           "event": [
             {
@@ -602,7 +626,14 @@
               ]
             },
             "auth": {
-              "type": "noauth"
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{member_token}}",
+                  "type": "string"
+                }
+              ]
             },
             "description": "API công khai, không cần token."
           },
@@ -1326,7 +1357,14 @@
               }
             },
             "auth": {
-              "type": "noauth"
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{admin_token}}",
+                  "type": "string"
+                }
+              ]
             }
           },
           "event": [
@@ -1375,7 +1413,14 @@
               }
             },
             "auth": {
-              "type": "noauth"
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{member_token}}",
+                  "type": "string"
+                }
+              ]
             }
           },
           "event": [
@@ -1424,7 +1469,14 @@
               }
             },
             "auth": {
-              "type": "noauth"
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{member_token}}",
+                  "type": "string"
+                }
+              ]
             }
           },
           "event": [
@@ -1473,7 +1525,14 @@
               }
             },
             "auth": {
-              "type": "noauth"
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{member_token}}",
+                  "type": "string"
+                }
+              ]
             }
           },
           "event": [
@@ -1567,7 +1626,7 @@
     },
     {
       "name": "doi mat khau OTP",
-      "description": "Gửi email thật. Điền my_email, my_password (tài khoản thành viên trên web, đăng ký bằng email thật của bạn) và my_new_password ở tab Variables của bộ này. Để trống my_email thì thư mục được bỏ qua.",
+      "description": "Gửi email thật. Điền my_email, my_password (tài khoản thành viên trên web, đăng ký bằng email thật của bạn) và my_new_password ở tab Variables của bộ này, hoặc gõ thẳng vào Body. Chưa điền gì thì thư mục được bỏ qua.",
       "item": [
         {
           "name": "dang nhap tai khoan cua toi",
@@ -1603,7 +1662,14 @@
               }
             },
             "auth": {
-              "type": "noauth"
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{my_token}}",
+                  "type": "string"
+                }
+              ]
             }
           },
           "event": [
@@ -1612,8 +1678,8 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "// Chưa điền my_email thì bỏ qua thư mục này",
-                  "if (!pm.collectionVariables.get('my_email')) pm.execution.skipRequest();"
+                  "// Chưa điền my_email và Body vẫn dùng biến đó thì bỏ qua",
+                  "if (pm.request.body.raw.includes('{{my_email}}') && !pm.collectionVariables.get('my_email')) pm.execution.skipRequest();"
                 ]
               }
             },
@@ -1680,8 +1746,8 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "// Chưa điền my_email thì bỏ qua thư mục này",
-                  "if (!pm.collectionVariables.get('my_email')) pm.execution.skipRequest();"
+                  "// Chưa đăng nhập ở request \"dang nhap tai khoan cua toi\" thì bỏ qua",
+                  "if (!pm.collectionVariables.get('my_token')) pm.execution.skipRequest();"
                 ]
               }
             },
@@ -1749,8 +1815,8 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "// Chưa điền my_email thì bỏ qua thư mục này",
-                  "if (!pm.collectionVariables.get('my_email')) pm.execution.skipRequest();"
+                  "// Chưa đăng nhập ở request \"dang nhap tai khoan cua toi\" thì bỏ qua",
+                  "if (!pm.collectionVariables.get('my_token')) pm.execution.skipRequest();"
                 ]
               }
             },
